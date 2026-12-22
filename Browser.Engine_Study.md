@@ -47,3 +47,11 @@ For public source repositories, read the relevant source directly. Record the co
 ## Next measurements
 
 Compare input-to-present latency, memory and frame times on an actual iPad with small and large STL files. The current CPU metrics exclude GPU execution and display latency. Check whether picking, mesh rebuilds or rendering dominates before adding workers or WASM. Compare browser behavior with Blender for a representative face extrusion and numeric transform. Record differences in selection and topology.
+
+## KiCanvas source inspection
+
+Inspected [viewer.ts](https://github.com/theacodes/kicanvas/blob/b031159eb74aaa7eef2b026fd85d35bc05ff2095/src/viewers/base/viewer.ts#L137-L174), [renderer.ts](https://github.com/theacodes/kicanvas/blob/b031159eb74aaa7eef2b026fd85d35bc05ff2095/src/graphics/webgl/renderer.ts#L105-L119) and [vector.ts](https://github.com/theacodes/kicanvas/blob/b031159eb74aaa7eef2b026fd85d35bc05ff2095/src/graphics/webgl/vector.ts#L559-L689) at commit `b031159eb74aaa7eef2b026fd85d35bc05ff2095`.
+
+The viewer draws visible layers in display order using the camera matrix. Its draw method schedules a requestAnimationFrame callback. The WebGL renderer commits a layer's primitive set when ending the layer. The primitive set releases working data after commit and renders committed GPU buffers. Modifying a layer requires rebuilding it.
+
+The transferable idea is to separate geometry preparation from camera-dependent drawing. Our viewport follows that separation and additionally coalesces pending frame requests. This is a design inference from source, with no measured speedup claimed. A useful next experiment is to compare camera-only frames with mesh-edit frames on the iPad, then profile picking if it dominates.
