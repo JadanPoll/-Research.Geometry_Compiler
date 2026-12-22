@@ -6,7 +6,7 @@ const status=s=>$('status').textContent=s;
 const clone=G.clone;
 function checkpoint(){undo.push(clone(state));let limit=state.mesh.vertices.length>10000?3:20;if(undo.length>limit)undo.shift();redo=[]}
 function persist(){try{localStorage.setItem('geometry-compiler.v1',JSON.stringify(state))}catch{status('Local storage full or unavailable. Save project to keep changes.')}}
-function changed(){if(face!==null&&!state.mesh.faces[face])face=null;viewport?.update(state.mesh,selection==='face'?face:null);drawBoard();persist();updateStatus()}
+function changed(){$('dimensionPanel').hidden=true;if(face!==null&&!state.mesh.faces[face])face=null;viewport?.update(state.mesh,selection==='face'?face:null);drawBoard();persist();updateStatus()}
 function updateStatus(){if(mode==='cad')status(state.mesh.vertices.length+' vertices · '+state.mesh.faces.length+' faces · '+(selection==='face'?(face===null?'Select a face':'Face '+face):'Object'));
  else{let c=P.check(state.board);status((part?part+' · ':'')+(routeStart?'Route from '+routeStart+' · ':'')+c.unrouted.length+' unrouted nets · '+c.issues.length+' clearance/bounds warnings')}}
 function selectMode(v){selection=v;if(v==='object')face=null;$('object').setAttribute('aria-pressed',v==='object');$('face').setAttribute('aria-pressed',v==='face');viewport?.setFace(v==='face'?face:null);updateStatus()}
@@ -24,6 +24,13 @@ function cadOp(op,axis,value){
 }
 $('apply').onclick=()=>{try{let old=clone(state);cadOp($('operation').value,$('axis').value,Number($('amount').value));undo.push(old);if(undo.length>20)undo.shift();redo=[];changed()}catch(e){status(e.message)}};
 $('box').onclick=()=>{checkpoint();let b=G.box(8,8,8),n=state.mesh.vertices.length;b.vertices=b.vertices.map(p=>[p[0]+n*.4,p[1],p[2]]);state.mesh.vertices.push(...b.vertices);state.mesh.faces.push(...b.faces.map(f=>f.map(i=>i+n)));selectMode('face');face=state.mesh.faces.length-1;changed();viewport?.fit(state.mesh)};
+$('dimensions').onclick=()=>{
+ let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+ for(let p of state.mesh.vertices)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i])}
+ $('dimensionText').textContent=state.mesh.vertices.length?['X','Y','Z'].map((a,i)=>a+' '+(hi[i]-lo[i]).toFixed(3)+' mm').join(' · '):'Empty mesh';
+ $('dimensionPanel').hidden=false;
+};
+$('closeDimensions').onclick=()=>$('dimensionPanel').hidden=true;
 $('fit').onclick=()=>viewport?.fit(state.mesh);
 function history(back){let from=back?undo:redo,to=back?redo:undo;if(!from.length)return status(back?'Nothing to undo.':'Nothing to redo.');to.push(clone(state));state=from.pop();face=null;part=null;routeStart=null;changed()}
 $('undo').onclick=()=>history(true);$('redo').onclick=()=>history(false);

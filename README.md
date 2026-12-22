@@ -12,6 +12,12 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000`. A static HTTPS host can serve the same files to an iPad. No build step or account is required. The optional KiCanvas module needs HTTP or HTTPS. The browser needs WebGL for the 3D viewport.
 
+## Transfer existing modeling skills
+
+The motivating experience was opening an STL at a maker space and encountering Blender after learning another modeling application in high school. The workspace helps translate familiar operations into available controls. The earlier application is unknown, so the search accepts general terms such as **resize**, **push/pull** and **frame model**.
+
+Choose **Find action**, search for the operation and select it. The workspace reveals its controls and the corresponding Blender-style shortcut where applicable. Choose **Dimensions** to inspect the mesh bounding box in millimetres. Blender behavior can differ, especially for selection, topology and extrusion.
+
 ## 3D model
 
 - Open an ASCII or binary STL, or a saved project. STL coordinates are treated as millimetres.
@@ -51,6 +57,7 @@ The same interface is available to local tooling as `window.GeometryWorkspace.re
 
 | File | Responsibility |
 |---|---|
+| [actions.js](actions.js) | Search familiar operation names and reveal controls |
 | [engine.js](engine.js) | Mesh operations and STL import/export |
 | [viewport.js](viewport.js) | WebGL rendering, orbit, zoom and picking |
 | [pcb.js](pcb.js) | Practice board, connectivity and clearance checks |
