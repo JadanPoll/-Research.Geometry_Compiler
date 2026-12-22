@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 const legacyFiles = [
-  'engine.js','viewport.js','pcb.js','app.js','actions.js','kicad-viewer.js',
+  'engine.js','viewport.js','pcb.js','app.js','actions.js','kicad-viewer.js','portable.html','portable/THIRD_PARTY_NOTICES.md',
   'vendor/kicanvas/kicanvas.js','vendor/kicanvas/LICENSE.md','vendor/kicanvas/NOTICE.md'
 ];
 export default defineConfig({
@@ -14,6 +14,10 @@ export default defineConfig({
     name: 'copy-legacy-workspace',
     generateBundle() {
       for (const fileName of legacyFiles) this.emitFile({ type: 'asset', fileName, source: readFileSync(resolve(fileName)) });
+      for (const name of readdirSync(resolve('portable/runtime'))) {
+        const fileName = 'portable/runtime/' + name;
+        this.emitFile({ type: 'asset', fileName, source: readFileSync(resolve(fileName)) });
+      }
     }
   }]
 });

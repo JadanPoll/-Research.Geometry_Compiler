@@ -51,4 +51,5 @@ function rayHit(o,d,a,b,c){
  const t=dot(e2,q)/det;return t>1e-7?t:Infinity;
 }
 root.Geometry={add,sub,mul,dot,cross,norm,box,normal,clone,extrude,transform,triangles,parseSTL,exportSTL,rayHit};
-})(typeof module!=='undefined'&&module.exports?module.exports:globalThis);
+if(typeof module!=="undefined" && module.exports) module.exports=root.Geometry;
+})(globalThis);

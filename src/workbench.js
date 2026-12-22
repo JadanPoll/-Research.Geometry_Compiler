@@ -124,3 +124,45 @@ $('stepFile').onchange = async e => {
     invalidate(); $('document').value = JSON.stringify(doc, null, 2); status('STEP added to the document. Generate to inspect it.');
   } catch (err) { status(err.message); }
 };
+
+// Shared entry for files selected in the repository browser.
+window.openEngineeringFile = async function(name, bytes) {
+  try {
+    if (/\.stl$/i.test(name)) {
+      const mesh = Geometry.parseSTL(bytes);
+      selectMode('cad');
+      view?.update(mesh, null); view?.fit(mesh);
+      result = { stl: new Blob([bytes], { type: 'model/stl' }) };
+      $('stl').disabled = false;
+      status('STL opened for inspection. Solid operations require a CAD document or STEP.');
+      $('cadStage').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    } else if (/\.(step|stp)$/i.test(name)) {
+      if (bytes.byteLength > 20000000) throw new Error('STEP file exceeds 20 MB.');
+      const data = new Uint8Array(bytes);
+      let binary = '';
+      for (let i = 0; i < data.length; i += 8192) binary += String.fromCharCode(...data.subarray(i, i + 8192));
+      selectMode('cad');
+      $('document').value = JSON.stringify({ schema: 'geometry-compiler.cad.v1', parameters: {}, features: [{ id: 'imported', op: 'importStep', base64: btoa(binary) }], output: 'imported' }, null, 2);
+    } else if (/\.json$/i.test(name)) {
+      const doc = JSON.parse(new TextDecoder().decode(bytes));
+      const next = doc.schema === 'geometry-compiler.cad.v1' ? 'cad' : doc.schema === 'geometry-compiler.pcb.v1' ? 'pcb' : null;
+      if (!next) throw new Error('This JSON is not a supported engineering document.');
+      selectMode(next); $('document').value = JSON.stringify(doc, null, 2);
+    } else throw new Error('Unsupported engineering document.');
+    status('Repository file opened. Generate to evaluate it.');
+    document.getElementById('document').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (e) { status(e.message); }
+};
+
+const localFile = $('portableFile');
+if (localFile) {
+  $('portableOpen').onclick = () => localFile.click();
+  localFile.onchange = async () => {
+    const file = localFile.files[0]; localFile.value = '';
+    if (!file) return;
+    if (file.size > 20000000) { status('File exceeds 20 MB.'); return; }
+    try { await window.openEngineeringFile(file.name, await file.arrayBuffer()); }
+    catch (e) { status(e.message); }
+  };
+}

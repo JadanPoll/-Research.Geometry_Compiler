@@ -2,18 +2,39 @@
 
 A browser engineering workspace for practicing mechanical CAD and PCB design on an iPad or desktop. The solid CAD and PCB engines are reusable independently of the interface.
 
-## Start
+## Start in the browser
 
-Use Node.js 22 or newer.
+Open [portable.html](portable.html) through [GitHub HTML Preview](https://htmlpreview.github.io/?https://github.com/JadanPoll/-Research.Geometry_Compiler/blob/main/portable.html). This third-party preview service fetches the public HTML and runs it in your browser. Alternatively, download `portable.html` from GitHub and open it in a browser, or serve the repository through GitHub Pages. GitHub's normal file view displays HTML source.
+
+No Node.js, npm, desktop or local installation is required to use the portable page. The first CAD or PCB generation downloads its engine on demand. Internet access is required for the runtime assets unless the HTML and `portable/runtime/` are served together. Current browsers need WebGL, WebAssembly, module workers and gzip decompression support. Local-file and preview-service restrictions vary by browser; GitHub Pages over HTTPS is the most reliable option.
+
+For GitHub Pages, set the repository's Pages source to **Deploy from a branch**, **main**, **/(root)**. The page will then be at `https://jadanpoll.github.io/-Research.Geometry_Compiler/portable.html`. The optional build workflow also supports deployment to an already configured Pages site.
+
+## Open files from GitHub
+
+Expand **GitHub repository** and paste a public repository, folder or file URL. Browse directories, inspect source, preview STL, open supported CAD/PCB JSON and STEP files, or download a file. HTML can be rendered explicitly in a sandboxed frame. Repository content is read at a resolved commit. The browser does not modify repositories or run source files automatically.
+
+A hosted portable page also accepts `?repo=` followed by a URL-encoded GitHub URL. For ambiguous branch names, add `?ref=branch` to the GitHub URL. GitHub API rate limits apply. Private repositories and files larger than 20 MB are outside the current browser workflow.
+
+Use **Open file** for local STL, STEP or supported JSON. STL is a mesh preview; STEP and feature documents use the solid engine. Save downloads locally or commit them through GitHub's own interface.
+
+## Portable runtime
+
+The launcher embeds its interface and loads content-addressed, gzip-compressed runtime parts from [portable/runtime](portable/runtime). It verifies size and, where Web Crypto is available, SHA-256. The runtime is versioned with the source and can be hosted alongside the page. Keep older content-addressed parts if existing downloaded launchers must keep working.
+
+The architecture follows the GitHub-backed asset loading used in [Frontier.FPGAS_and_ASICs](https://github.com/JadanPoll/Frontier.FPGAS_and_ASICs/blob/main/FINAL/index.html). Related approaches include [GitHub HTML Preview](https://github.com/htmlpreview/htmlpreview.github.com) and the [GitHub repository contents API](https://docs.github.com/en/rest/repos/contents). Third-party licenses are in [portable/THIRD_PARTY_NOTICES.md](portable/THIRD_PARTY_NOTICES.md).
+
+## Maintainer build
+
+The optional build uses Node.js 22+ and npm. To regenerate the portable runtime after changing an engine:
 
 ```sh
 npm ci
-npm run dev
+npm run build
+npm run package:portable
 ```
 
-Open the address printed by Vite. On the same network, use its network address from an iPad. Open **Solid CAD / PCB engines** from the landing page.
-
-To produce a static site, run `npm run build` and serve `dist/` over HTTP or HTTPS. The manual **Build CAD and PCB workspace** GitHub Actions workflow produces a downloadable site artifact. Its optional publish input deploys to an already configured GitHub Pages site.
+Commit the updated `portable.html` and `portable/runtime/` alongside source changes. For interface-only changes, run `node src/portable/build.mjs` after installing maintainer dependencies. The regular Vite build copies the committed portable files into `dist/`.
 
 ## Solid CAD
 

@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "assets": {
+    "manifold-BE4c7gO-.wasm": {
+      "hash": "73e3b419ad31294f6b1cc478173944e50efc4a34bfdeeff0107bdfc12975f11c",
+      "size": 541470,
+      "mime": "application/wasm",
+      "parts": [
+        "73e3b419ad31294f6b1c.000.gzpart"
+      ]
+    },
+    "replicad_single-g5eiaENB.wasm": {
+      "hash": "a9335919fa64bfeaee3e241d3139ad134022682429c6688e20d8ca12093d33d9",
+      "size": 22942327,
+      "mime": "application/wasm",
+      "parts": [
+        "a9335919fa64bfeaee3e.000.gzpart",
+        "a9335919fa64bfeaee3e.001.gzpart",
+        "a9335919fa64bfeaee3e.002.gzpart",
+        "a9335919fa64bfeaee3e.003.gzpart",
+        "a9335919fa64bfeaee3e.004.gzpart",
+        "a9335919fa64bfeaee3e.005.gzpart",
+        "a9335919fa64bfeaee3e.006.gzpart",
+        "a9335919fa64bfeaee3e.007.gzpart",
+        "a9335919fa64bfeaee3e.008.gzpart",
+        "a9335919fa64bfeaee3e.009.gzpart"
+      ]
+    },
+    "cad.js": {
+      "hash": "2218b2daa328bd9b947d7199e7b49f101dc6e0c8dba3c877b388a61798ac678a",
+      "size": 590136,
+      "mime": "text/javascript",
+      "parts": [
+        "2218b2daa328bd9b947d.000.gzpart"
+      ]
+    },
+    "pcb.js": {
+      "hash": "6bfce8bd91a4eb689c32bf5f016b0e3c8dbfb59fcea4318304ae69a1e04b5e02",
+      "size": 20934671,
+      "mime": "text/javascript",
+      "parts": [
+        "6bfce8bd91a4eb689c32.000.gzpart",
+        "6bfce8bd91a4eb689c32.001.gzpart",
+        "6bfce8bd91a4eb689c32.002.gzpart",
+        "6bfce8bd91a4eb689c32.003.gzpart",
+        "6bfce8bd91a4eb689c32.004.gzpart",
+        "6bfce8bd91a4eb689c32.005.gzpart",
+        "6bfce8bd91a4eb689c32.006.gzpart"
+      ]
+    }
+  },
+  "engines": {
+    "cad": "cad.js",
+    "pcb": "pcb.js"
+  }
+}
