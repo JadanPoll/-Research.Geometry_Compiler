@@ -1,55 +1,49 @@
 # Engineering engines
 
-The workspace should let a learner perform useful engineering operations across familiar interfaces. Build engines around the data and behavior each discipline needs. Add UI adapters once a representative operation works through a programmatic interface.
+Prioritize capabilities that support frequent practice and hackathon projects. Reuse existing engines where they already solve the problem. Develop the shared adapters and missing operations that make the workspace useful on an iPad.
 
-## Current baseline
+## Active tracks
 
-| Area | Implemented | Gap |
+| Track | First useful capability | Candidate machinery |
 |---|---|---|
-| Mesh CAD | Triangle and polygon meshes, transforms, face extrusion, STL I/O | Parametric sketches, constraints, solid booleans, feature history, STEP |
-| PCB | Two-pin parts, straight pad-to-pad traces, limited clearance/connectivity checks | Schematic/netlist editing, footprints, vias, layers, routing, full DRC, fabrication files |
-| KiCad | Read-only KiCanvas viewer | Import into editable model and round-trip export |
-| AI | Review packets and validated commands | Richer design intent and solver results in review packets |
+| Mechanical CAD | Dimensioned sketches, constraints, features, solid operations, STEP/STL export | [Replicad](https://github.com/sgenoud/replicad), [JSketcher](https://github.com/xibyte/jsketcher), Open CASCADE |
+| PCB design | Editable symbols, nets, footprints, placement, routing, rule checks and fabrication files | [tscircuit](https://github.com/tscircuit/tscircuit); [KiCanvas](https://github.com/theacodes/kicanvas) for read-only KiCad inspection |
+| Manufacturing | Import and inspect meshes, slice a part, preview layers and toolpaths, export printer-specific G-code | [Kiri:Moto](https://github.com/GridSpace/grid-apps); investigate CNC and laser workflows after printing |
+| Animation and game programming | Scene objects, transforms, keyframes, interpolation, timelines, shaders, particles, input and a game loop | [Babylon.js](https://github.com/BabylonJS/Babylon.js), [PlayCanvas](https://github.com/playcanvas/engine), [three.js](https://threejs.org/) |
 
-## Main engines
+The current mesh editor and PCB practice board are starting points. They do not yet provide a parametric solid kernel or a fabrication-ready PCB workflow. The KiCanvas integration is read-only.
 
-| Engine | Operations and outputs | Candidate machinery | Priority |
-|---|---|---|---|
-| Geometry and CAD | Sketch constraints, features, solids, tessellation, measurements; editable model, STEP/STL | [Open CASCADE](https://dev.opencascade.org/), [Replicad](https://github.com/sgenoud/replicad), [JSketcher](https://github.com/xibyte/jsketcher) | First |
-| Electronic design | Symbols, nets, footprints, placement, routing, rule checks; board and fabrication data | [tscircuit](https://github.com/tscircuit/tscircuit), [KiCanvas](https://github.com/theacodes/kicanvas) for viewing | First |
-| Circuit simulation | DC operating point, AC and transient analysis from a netlist; voltages and currents | [ngspice](https://ngspice.sourceforge.io/docs.html), [WebSpice](https://github.com/jwt625/WebSpice) as a browser example | First |
-| Digital logic | Events, clocks, state, RTL simulation and waveforms; traces and synthesized netlists | [DigitalJS](https://github.com/tilk/digitaljs), [Yosys](https://github.com/YosysHQ/yosys), [Yosys WASM](https://github.com/YosysHQ/yosysjs) | First for FPGA practice |
-| Rigid-body dynamics | Bodies, joints, contacts, gravity and time steps; trajectories and contact data | [MuJoCo WASM](https://github.com/google-deepmind/mujoco/tree/main/wasm), [Rapier](https://www.rapier.rs/) | First for robotics or Unity-style scenes |
-| Structural analysis | Mesh generation, materials, loads and boundary conditions; displacement and stress | [ONELAB](https://onelab.info/), [KoFEM](https://github.com/mkofler96/KoFEM) | Next |
-| Manufacturing | Slicing, toolpaths, stock removal and machine-specific postprocessing; preview and output files | [Kiri:Moto](https://github.com/GridSpace/grid-apps), [jscut](https://github.com/tbfleming/jscut) | Next for maker-space work |
-| Robotics and control | Forward/inverse kinematics, trajectories, feedback and state-space models; joint commands and response curves | [Orocos KDL](https://github.com/orocos/orocos_kinematics_dynamics), MuJoCo for dynamics | Next for robotics |
-| FPGA implementation | RTL synthesis, technology mapping, placement, routing and timing; device-specific outputs | [Yosys](https://github.com/YosysHQ/yosys), [nextpnr](https://github.com/YosysHQ/nextpnr) | Extend digital logic when needed |
-| Thermal, fluids and electromagnetics | Field models, material properties and boundary conditions; field distributions | [ONELAB](https://onelab.info/) with Gmsh/GetDP for suitable formulations | Specialized |
+## Animation and games
 
-Candidate projects are research starting points. Browser builds, licenses, performance and supported formats need verification before integration. A desktop solver being open source does not guarantee a usable browser build.
+Start with a small scene that can be edited and played. Support keyframes for position, rotation and scale, then add a particle emitter with lifetime, velocity, color and size curves. A shader and material interface opens a broad range of visual effects. Add input, object spawning and simple collision queries for playable examples.
 
-## Shared infrastructure
+Babylon.js documents GPU particles using WebGL 2 transform feedback, with feature limitations. Check the actual iPad browser and provide a lower-cost fallback. Compare existing engines on the same scene before choosing one. Procedural animation and AI-authored scene commands can use the same timeline. Generating video with a large model is outside the initial scope.
 
-- **Project and units** — stable entity IDs, explicit units, coordinate frames, references between board and enclosure, versioned serialization.
-- **Numerics** — vectors, matrices, transforms, linear solves and time integration as needed. Reuse tested numerical libraries.
-- **Execution** — asynchronous jobs, progress, cancellation and errors. Workers keep long calculations off the input thread. Load WASM modules on demand.
-- **Rendering and inspection** — mesh, layers, selection, plots and waveforms. Rendering displays results and does not replace a solver.
-- **Interchange** — preserve source artifacts and report unsupported features. STL lacks feature history and units; STEP, KiCad and HDL each carry different semantics.
-- **Validation** — known-answer cases and representative exports. Record assumptions, solver version, tolerances and limits with results.
+## Reuse existing specialist tools
 
-Keep domain models distinct. A PCB netlist, CAD boundary representation and rigid-body state can reference one another without sharing a universal geometry format.
+| Capability | Decision |
+|---|---|
+| Circuit simulation | Use [Falstad/CircuitJS](https://github.com/pfalstad/circuitjs1) for standalone practice. Consider an adapter only if passing a design between tools becomes useful. |
+| Digital logic | Use existing [DigitalJS](https://github.com/tilk/digitaljs) and [Yosys](https://github.com/YosysHQ/yosys) workflows. Revisit integration when a concrete FPGA exercise needs it. |
+| Structural analysis | Keep [ONELAB](https://onelab.info/) and [KoFEM](https://github.com/mkofler96/KoFEM) as candidates. Add a solver when a design needs stress or deformation results. |
+| General physics | Defer a standalone physics engine. Add collision and motion support within the game track as needed. |
+| Specialized fields | Defer fluids, electromagnetics, thermal analysis and other specialized solvers until a project demands them. |
 
 ## Development order
 
-1. **CAD and PCB** — replace the initial practice models with useful editable designs. Demonstrate a dimensioned bracket and a routed board with independent export checks.
-2. **Circuit simulation** — run a resistor divider and RC transient with a real solver. Compare against analytical results and expose invalid or missing models.
-3. **Digital logic** — simulate a counter and a finite-state machine, then compare behavior with a synthesized netlist. Keep simulation and synthesis separate.
-4. **Mechanical dynamics** — simulate a hinged assembly and a contact event. Add a robot arm trajectory when joint control is needed.
-5. **Manufacturing and structural analysis** — slice a bracket and run a simple loaded beam with documented material properties, boundary conditions and mesh sensitivity.
-6. **Specialized solvers** — add thermal, fluid, electromagnetic or device-specific FPGA flows when a project needs them.
+1. **Mechanical CAD** — create and revise a dimensioned bracket with holes. Preserve editable parameters and export a printable mesh.
+2. **PCB design** — create a small board from a schematic, route it and inspect fabrication outputs. Track unsupported features explicitly.
+3. **Manufacturing** — slice the bracket for a selected printer profile, inspect the layers and export a toolpath. Verify the profile and preview before using machine instructions.
+4. **Animation and games** — animate an object, emit particles, add input and build a small playable scene. Reuse a browser engine and measure interaction latency on iPad.
 
-Each engine should have a small programmatic example, inspectable inputs and outputs, a correctness check and an iPad latency/memory measurement before investing in a software-specific interface. Use established engine APIs where they fit. Avoid building every solver from scratch.
+Develop these as independent capabilities. The order can change when a useful project exposes a better opportunity.
 
-## Cross-domain demonstration
+## Shared machinery
 
-Design a small motorized mechanism. Model its bracket, place the controller PCB, check connector clearance, simulate the power circuit and joint motion, then export fabrication files. Record which steps require a more capable external tool. This exercise reveals gaps between engines early.
+- Versioned project files with stable IDs, explicit units and coordinate frames.
+- Operations callable without a UI, with undo and reviewable AI commands.
+- On-demand engine loading, background jobs for expensive work and clear error reporting.
+- Rendering and inspection for geometry, PCB layers, toolpaths and animation.
+- Import/export that preserves source data and reports unsupported features.
+
+Keep CAD solids, PCB connectivity and animation scene state separate. Link them through explicit references and transforms. Optimize only after measuring representative tasks on the target device.
