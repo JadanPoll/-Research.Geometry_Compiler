@@ -2,6 +2,8 @@
 
 A portable browser workspace for practicing 3D modeling and PCB design. The immediate use case is opening an STL at a maker space, inspecting and editing it with familiar controls, and taking the result back to the printer.
 
+See the [engineering engine roadmap](Engineering.Engines.md) for capabilities, candidate solvers and development priorities.
+
 ## Open the workspace
 
 Serve this directory as static files. For local development, run
