@@ -10,11 +10,17 @@ No Node.js, npm, desktop or local installation is required to use the portable p
 
 For GitHub Pages, set the repository's Pages source to **Deploy from a branch**, **main**, **/(root)**. The page will then be at `https://jadanpoll.github.io/-Research.Geometry_Compiler/portable.html`. The optional build workflow also supports deployment to an already configured Pages site.
 
+## Workspaces
+
+The portable page opens a Blender-style workspace with a dark viewport, tool shelf, Outliner, Properties and frame timeline. Switch to Fusion for the light ribbon, Browser, ViewCube, navigation bar and feature history. The switch preserves the current design. Use the workspace menus to open examples and documents.
+
+[Workspace layouts](Workspace.Layouts.md) describes the implemented workflows, visual references and limits. The layouts share the CAD engine and command layer. Blender mesh editing works on an STL copy. Fusion sketching currently supports XY rectangles and circles.
+
 ## Examples and controls
 
 Expand **Examples** to open one of nine CAD and PCB designs. The gallery links to editable [JSON files](examples/README.md) and supports links such as `portable.html#example=cad-mounting-plate` on a hosted page.
 
-Use **Navigation & keymap** to choose Blender- or Fusion-inspired controls, switch between trackpad and mouse-wheel navigation, and customize toolbar labels and keyboard bindings. Two fingers pan or pinch to zoom. The command registry is in [src/controls/commands.js](src/controls/commands.js).
+Use the workspace switcher to change the layout. Open **Preferences** to choose Blender- or Fusion-style controls, switch between trackpad and mouse-wheel navigation, and customize toolbar labels and keyboard bindings. Two fingers pan or pinch to zoom. The command registry is in [src/controls/commands.js](src/controls/commands.js).
 
 The presets cover a subset of those applications. See [Minimum useful engineering workspace](Minimal.Serious.md) for the remaining engine and interface work.
 

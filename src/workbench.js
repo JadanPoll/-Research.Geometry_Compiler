@@ -1,3 +1,4 @@
+import { installWorkspaceBridge } from './workspace-bridge.js';
 import '../engine.js';
 import '../viewport.js';
 import { EngineClient } from './engines/client.js';
@@ -23,6 +24,7 @@ function invalidate() {
   for (const id of ['step','stl','gerber','circuit']) $(id).disabled = true;
 }
 function selectMode(next) {
+  window.dispatchEvent(new Event('geometry-document-reset'));
   generation++; clients[mode].stop(); mode = next; invalidate();
   if ($('commandBar')) $('commandBar').hidden = mode !== 'cad';
   $('cad').setAttribute('aria-pressed', mode === 'cad');
@@ -36,6 +38,7 @@ function selectMode(next) {
   }));
   loadExample(); $('issues').hidden = true; $('cancel').disabled = true; $('run').disabled = false;
   view?.drawSoon(); status('Choose an example and generate it.');
+  window.dispatchEvent(new Event('geometry-workspace-change'));
 }
 function loadExample() {
   meshOnly = false;
@@ -43,7 +46,7 @@ function loadExample() {
   invalidate();
 }
 try {
-  view = new Viewport($('view'), () => {}, status);
+  view = new Viewport($('view'), face => window.dispatchEvent(new CustomEvent('geometry-pick', { detail: face })), status);
   view.showEdges = false;
 } catch (e) { status(e.message); }
 function showPcb() {
@@ -73,6 +76,7 @@ $('document').oninput = () => {
   invalidate();
 };
 $('run').onclick = async () => {
+  window.dispatchEvent(new Event('geometry-document-reset'));
   const ticket = ++generation, current = mode;
   invalidate(); $('issues').hidden = true;
   try {
@@ -81,7 +85,7 @@ $('run').onclick = async () => {
     status('Generating locally. The first engine load may take a moment.');
     const out = await clients[current].request(doc);
     if (ticket !== generation) return;
-    result = out;
+    result = out; meshOnly = false; $('save').disabled = false;
     if (current === 'cad') {
       const v = out.mesh.vertices, t = out.mesh.triangles, mesh = { vertices: [], faces: [] };
       for (let i = 0; i < v.length; i += 3) mesh.vertices.push(v.slice(i, i + 3));
@@ -97,7 +101,7 @@ $('run').onclick = async () => {
       status(out.issues.length ? out.issues.length + ' reported design errors. Review before fabrication.' : 'Board generated. Inspect the layout before fabrication.');
     }
   } catch (e) { if (ticket === generation) status(e.message); }
-  finally { if (ticket === generation) { $('run').disabled = false; $('cancel').disabled = true; } }
+  finally { if (ticket === generation) { $('run').disabled = false; $('cancel').disabled = true; window.dispatchEvent(new Event('geometry-workspace-change')); } }
 };
 $('cancel').onclick = () => {
   generation++; clients[mode].stop(); $('cancel').disabled = true; $('run').disabled = false; status('Generation cancelled.');
@@ -214,3 +218,23 @@ controls = installControls({
   generate: () => $('run').click()
 });
 installGallery(openCatalog);
+
+installWorkspaceBridge({
+  mode: () => mode, view: () => view, result: () => result,
+  document: () => { try { return read(); } catch { return null; } },
+  execute: id => controls?.execute(id),
+  openExample: openCatalog,
+  generate: () => $('run').click(),
+  setDocument: doc => {
+    controls?.checkpoint(); clearExampleLink(); selectMode('cad'); $('document').value = JSON.stringify(doc, null, 2);
+    status('Design ready. Generate to evaluate it.');
+  },
+  showPreview: mesh => { view?.update(mesh, null); view?.fit(mesh); result = { mesh:{}, previewOnly:true }; },
+  showMesh: mesh => {
+    stopGeneration(); invalidate(); meshOnly = true;
+    view?.update(mesh, null);
+    result = { stl: new Blob([Geometry.exportSTL(mesh)], { type:'model/stl' }) };
+    $('stl').disabled = false; $('save').disabled = true;
+    status('Mesh copy edited. Export STL to keep these edits.');
+  }
+});

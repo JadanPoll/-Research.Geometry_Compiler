@@ -15,4 +15,8 @@ const bundle = await build({
 let shell = await readFile('src/portable/shell.html', 'utf8');
 const js = bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 shell = shell.replace('<!-- PORTABLE_SCRIPT -->', () => '<script>\n' + js + '\n</script>');
+const css = await readFile('src/workspace-layout.css', 'utf8');
+const layout = await readFile('src/workspace-layout.js', 'utf8');
+shell = shell.replace('<!-- WORKSPACE_STYLE -->', () => '<style>\n' + css + '\n</style>');
+shell = shell.replace('<!-- WORKSPACE_LAYOUT -->', () => '<script>\n' + layout.replace(/<\/script/gi, '<\\/script') + '\n</script>');
 await writeFile('portable.html', shell);

@@ -5,7 +5,7 @@ The goal is to open a design, make a meaningful change, inspect it, and carry it
 ## In this revision
 
 - [Examples](examples) are editable CAD and PCB JSON documents. The gallery opens and generates a design, and each example has a link using `#example=<id>`.
-- [Command registry](src/controls/commands.js) defines operations independently of toolbar labels and key bindings. Blender- and Fusion-inspired presets expose a subset of commands. Navigation and custom toolbar/keymap settings are saved locally.
+- [Command registry](src/controls/commands.js) defines operations independently of toolbar labels and key bindings. Blender and Fusion workspaces expose a subset of commands through distinct layouts. Navigation and custom toolbar/keymap settings are saved locally.
 - Two-finger drag pans and pinch zooms. Trackpad scrolling pans. Choose mouse-wheel mode for wheel zoom. In the 3D view, one-finger drag orbits. The PCB and schematic views support pan and zoom.
 - Solid move, rotate and uniform scale append editable features. Rotation and scale use the generated model's bounding-box center. Document edits support undo and redo through the command layer.
 - Standard 3D views and perspective/orthographic projection are available under Views.
@@ -18,7 +18,7 @@ The goal is to open a design, make a meaningful change, inspect it, and carry it
 | 1 | Geometry selection and direct editing | Select faces and edges, then extrude, fillet or chamfer the selection. Current solid transforms affect the entire output. |
 | 1 | PCB editing and verification | Move parts, route and edit copper, manage layers and inspect electrical and design-rule violations. Current generation relies on automatic routing. |
 | 1 | Interoperability | Preserve editable design intent where possible. STEP and STL export geometry, while KiCad import/export needs a real editable board and schematic path. |
-| 2 | Integrated UI adapters | Bind richer Blender or Fusion interaction sequences to the same commands, including selection modes, modal previews and contextual toolbars. Current presets cover only the implemented commands. |
+| 2 | Expanded UI adapters | Extend the existing Blender and Fusion layouts with richer selection modes, modal previews and contextual toolbars. |
 | 2 | Reliable touch selection | Add selection handles, clearer hit targets and an explicit selection mode before adding complex gestures. |
 | 2 | Project recovery | Persist named projects and revisions locally, with import/export and clear handling when browser storage is evicted. |
 

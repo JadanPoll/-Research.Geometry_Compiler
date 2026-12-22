@@ -4,28 +4,27 @@
 const {add,sub,mul,dot,cross,norm,normal,triangles,rayHit}=root.Geometry;
 class Viewport{
  constructor(canvas,onPick,onStatus){
-  this.canvas=canvas;this.pick=onPick;this.status=onStatus;this.yaw=.85;this.pitch=.55;this.distance=65;this.target=[0,0,0];this.mesh=null;this.face=null;this.points=new Map();this.frame=0;this.navigation="trackpad";this.keymap="blender";this.orthographic=false;
+  this.canvas=canvas;this.pick=onPick;this.status=onStatus;this.yaw=.85;this.pitch=.55;this.distance=65;this.target=[0,0,0];this.mesh=null;this.face=null;this.points=new Map();this.frame=0;this.navigation="trackpad";this.keymap="blender";this.orthographic=false;this.appearance="fusion";this.selected=true;this.visible=true;this.gridVisible=true;this.dragMode="orbit";
   const g=this.gl=canvas.getContext('webgl',{antialias:true,alpha:false});
   if(!g)throw Error('WebGL unavailable');
   const shader=(type,src)=>{let s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s));return s};
   const p=this.program=g.createProgram();
   g.attachShader(p,shader(g.VERTEX_SHADER,`
    attribute vec3 pos; attribute vec3 nor; attribute vec3 col;
-   uniform vec3 eye; uniform vec3 rightV; uniform vec3 upV; uniform vec3 forwardV; uniform float aspect; uniform vec2 clip; uniform vec2 orthoClip; uniform float ortho; uniform float distanceV;
+   uniform vec3 eye; uniform vec3 rightV; uniform vec3 upV; uniform vec3 forwardV; uniform float aspect; uniform vec2 clip; uniform vec2 orthoClip; uniform float ortho; uniform float distanceV; uniform vec2 outlineOffset; uniform float outline;
    varying vec3 color;
    void main(){vec3 v=pos-eye;float z=dot(v,forwardV);float f=2.1;
     if(ortho>0.5)gl_Position=vec4(dot(v,rightV)*f/aspect/distanceV,dot(v,upV)*f/distanceV,orthoClip.x*z+orthoClip.y,1.0);
     else gl_Position=vec4(dot(v,rightV)*f/aspect,dot(v,upV)*f,clip.x*z+clip.y,z);
     float l=length(nor)<0.1?1.0:0.38+0.62*abs(dot(normalize(nor),normalize(vec3(0.4,-0.6,1.0))));
-    color=col*l;
+    gl_Position.xy+=outlineOffset*gl_Position.w;
+    color=outline>0.5?vec3(1.0,0.46,0.08):col*l;
    }`));
   g.attachShader(p,shader(g.FRAGMENT_SHADER,`precision mediump float;varying vec3 color;void main(){gl_FragColor=vec4(color,1.0);}`));
   g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));g.useProgram(p);
-  this.attrs=['pos','nor','col'].map(n=>g.getAttribLocation(p,n));this.uni=Object.fromEntries(['eye','rightV','upV','forwardV','aspect','clip','orthoClip','ortho','distanceV'].map(n=>[n,g.getUniformLocation(p,n)]));
+  this.attrs=['pos','nor','col'].map(n=>g.getAttribLocation(p,n));this.uni=Object.fromEntries(['eye','rightV','upV','forwardV','aspect','clip','orthoClip','ortho','distanceV','outlineOffset','outline'].map(n=>[n,g.getUniformLocation(p,n)]));
   this.buffers=[g.createBuffer(),g.createBuffer(),g.createBuffer(),g.createBuffer()];
-  let grid=[];const vertex=(p,c)=>grid.push(...p,0,0,0,...c);
-  for(let i=-20;i<=20;i++){let v=i*5,c=i===0?[.43,.52,.62]:[.80,.84,.88];vertex([v,-100,-.02],c);vertex([v,100,-.02],c);vertex([-100,v,-.02],c);vertex([100,v,-.02],c)}
-  this.upload(2,grid);g.enable(g.DEPTH_TEST);g.clearColor(.95,.97,.99,1);
+  this.setAppearance('fusion');g.enable(g.DEPTH_TEST);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.status('Graphics context lost. Reload to restore.')});
   const xy=e=>[e.clientX,e.clientY];
   canvas.addEventListener('pointerdown',e=>{
@@ -44,25 +43,35 @@ class Viewport{
     if(a>3&&b>3)this.zoom(a/b);
     p.moved=other.moved=true;
    }else if(Math.hypot(now[0]-p.start[0],now[1]-p.start[1])>3||p.moved){
+    if(p.type==='mouse'&&p.button===0&&this.dragMode==='select'&&!e.shiftKey){
+     if(!this.selectionBox){this.selectionBox=document.createElement('div');Object.assign(this.selectionBox.style,{position:'fixed',pointerEvents:'none',zIndex:100,border:'1px solid #619cf2',background:'#619cf22b'});document.body.append(this.selectionBox);}
+     Object.assign(this.selectionBox.style,{left:Math.min(p.start[0],now[0])+'px',top:Math.min(p.start[1],now[1])+'px',width:Math.abs(now[0]-p.start[0])+'px',height:Math.abs(now[1]-p.start[1])+'px'});
+     p.moved=true;p.xy=now;return;
+    }
     const middle=p.button===1;
-    const pan=p.button===2 || (middle ? (this.keymap==='fusion' ? !e.shiftKey : e.shiftKey) : e.shiftKey);
-    if(pan)this.pan(dx,dy);else this.orbit(dx,dy);
+    const pan=p.button===2 || (middle ? (this.keymap==='fusion' ? !e.shiftKey : e.shiftKey) : e.shiftKey || this.dragMode==='pan');
+    if(!middle&&p.button===0&&this.dragMode==='zoom')this.zoom(Math.exp(dy*.012));
+    else if(pan)this.pan(dx,dy);else this.orbit(dx,dy);
     p.moved=true;
    }
    p.xy=now;this.drawSoon();
   });
   const end=e=>{
    const p=this.points.get(e.pointerId);
-   if(p&&!p.moved&&p.button===0&&e.type==='pointerup')this.pick(this.hit(e.clientX,e.clientY));
+   if(this.selectionBox){
+    if(p&&e.type==='pointerup'){let hit=null;for(let i=0;i<=4&&hit===null;i++)for(let j=0;j<=4&&hit===null;j++)hit=this.hit(p.start[0]+(e.clientX-p.start[0])*i/4,p.start[1]+(e.clientY-p.start[1])*j/4);this.pick(hit);}
+    this.selectionBox.remove();this.selectionBox=null;
+   }else if(p&&!p.moved&&p.button===0&&e.type==='pointerup')this.pick(this.hit(e.clientX,e.clientY));
    this.points.delete(e.pointerId);
   };
   canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
   canvas.addEventListener('lostpointercapture',end);
-  canvas.addEventListener('contextmenu',e=>e.preventDefault());
+  canvas.addEventListener('contextmenu',e=>{e.preventDefault();canvas.dispatchEvent(new CustomEvent('geometry-context',{bubbles:true,detail:{x:e.clientX,y:e.clientY}}));});
   canvas.addEventListener('wheel',e=>{
    e.preventDefault();
    const unit=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;
-   if(e.ctrlKey||this.navigation==='mouse')this.zoom(Math.exp(Math.max(-2,Math.min(2,e.deltaY*unit*.001))));
+   if(this.keymap==='fusion'&&e.shiftKey&&!e.ctrlKey)this.orbit(-e.deltaX*unit,-e.deltaY*unit);
+   else if(e.ctrlKey||this.navigation==='mouse')this.zoom(Math.exp(Math.max(-2,Math.min(2,e.deltaY*unit*.001))));
    else this.pan(-e.deltaX*unit,-e.deltaY*unit);
   },{passive:false});
   // Safari reports trackpad pinch through gesture events on some devices.
@@ -74,6 +83,24 @@ class Viewport{
   canvas.addEventListener('gestureend',e=>{e.preventDefault();gestureScale=1;},{passive:false});
   new ResizeObserver(()=>this.drawSoon()).observe(canvas);this.drawSoon();
  }
+ setAppearance(name){
+  this.appearance=name==='blender'?'blender':'fusion';
+  const dark=this.appearance==='blender',g=this.gl;
+  g.clearColor(...(dark?[.19,.19,.19,1]:[.94,.96,.98,1]));
+  const grid=[],vertex=(p,c)=>grid.push(...p,0,0,0,...c);
+  for(let i=-40;i<=40;i++){
+   const v=i*5,base=dark?(i%4===0?[.32,.32,.32]:[.26,.26,.26]):(i%4===0?[.72,.77,.81]:[.83,.87,.90]);
+   const x=i===0?[.67,.28,.25]:base,y=i===0?[.27,.52,.30]:base;
+   vertex([v,-200,-.02],y);vertex([v,200,-.02],y);
+   vertex([-200,v,-.02],x);vertex([200,v,-.02],x);
+  }
+  this.upload(2,grid);
+  if(this.mesh)this.update(this.mesh,this.face);
+  this.drawSoon();
+ }
+ setVisible(value){this.visible=!!value;this.drawSoon();}
+ setGridVisible(value){this.gridVisible=!!value;this.drawSoon();}
+ setSelected(value){this.selected=!!value;this.drawSoon();}
  pan(dx,dy){
   const {right,up}=this.camera(),k=this.distance/(Math.max(1,this.canvas.clientHeight)*1.05);
   this.target=add(this.target,add(mul(right,-dx*k),mul(up,dy*k)));this.drawSoon();
@@ -92,7 +119,7 @@ class Viewport{
   let eye=add(this.target,mul(dir,this.distance)),forward=mul(dir,-1),right=norm(cross(forward,[0,0,1])),up=cross(right,forward);return {eye,forward,right,up};}
  upload(i,arr){let g=this.gl,b=new Float32Array(arr);g.bindBuffer(g.ARRAY_BUFFER,this.buffers[i]);g.bufferData(g.ARRAY_BUFFER,b,g.STATIC_DRAW);this.buffers[i].count=b.length/9;}
  update(mesh,face){let started=performance.now();this.mesh=mesh;this.face=face;let fill=[],lines=[];this.tris=mesh?triangles(mesh):[];
-  if(mesh){for(const [a,b,c,fi] of this.tris){let f=mesh.faces[fi],n=normal(mesh,f),color=[.30,.64,.82];for(let i of [a,b,c])fill.push(...mesh.vertices[i],...n,...color);}
+  if(mesh){for(const [a,b,c,fi] of this.tris){let f=mesh.faces[fi],n=normal(mesh,f),color=this.appearance==='blender'?[.58,.58,.58]:[.64,.72,.78];for(let i of [a,b,c])fill.push(...mesh.vertices[i],...n,...color);}
    for(const f of mesh.faces)for(let j=0;j<f.length;j++)for(let i of [f[j],f[(j+1)%f.length]])lines.push(...mesh.vertices[i],0,0,0,.12,.24,.32);
   }this.upload(0,fill);this.upload(1,lines);this.setFace(face);this.rebuildMs=performance.now()-started;
  }
@@ -118,7 +145,16 @@ class Viewport{
   g.uniform2f(this.uni.orthoClip,2/(far-near),-(far+near)/(far-near));
   g.uniform1f(this.uni.ortho,this.orthographic?1:0);g.uniform1f(this.uni.distanceV,this.distance);
   const draw=(i,mode)=>{let b=this.buffers[i];if(!b.count)return;g.bindBuffer(g.ARRAY_BUFFER,b);this.attrs.forEach((a,j)=>{g.enableVertexAttribArray(a);g.vertexAttribPointer(a,3,g.FLOAT,false,36,j*12)});g.drawArrays(mode,0,b.count)};
-  draw(2,g.LINES);g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1,1);draw(0,g.TRIANGLES);g.polygonOffset(-1,-1);draw(3,g.TRIANGLES);g.disable(g.POLYGON_OFFSET_FILL);if(this.showEdges!==false)draw(1,g.LINES);this.drawMs=performance.now()-started;
+  g.uniform2f(this.uni.outlineOffset,0,0);g.uniform1f(this.uni.outline,0);
+  if(this.gridVisible)draw(2,g.LINES);
+  if(this.visible&&this.appearance==='blender'&&this.selected&&this.mesh){
+   g.disable(g.DEPTH_TEST);g.depthMask(false);g.uniform1f(this.uni.outline,1);
+   for(const [dx,dy] of [[-2,0],[2,0],[0,-2],[0,2]]){
+    g.uniform2f(this.uni.outlineOffset,dx*dpr*2/w,dy*dpr*2/h);draw(0,g.TRIANGLES);
+   }
+   g.uniform2f(this.uni.outlineOffset,0,0);g.uniform1f(this.uni.outline,0);g.depthMask(true);g.enable(g.DEPTH_TEST);
+  }
+  if(this.visible){g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1,1);draw(0,g.TRIANGLES);g.polygonOffset(-1,-1);draw(3,g.TRIANGLES);g.disable(g.POLYGON_OFFSET_FILL);if(this.showEdges!==false)draw(1,g.LINES);}this.drawMs=performance.now()-started;
  }
 }
 root.Viewport=Viewport;

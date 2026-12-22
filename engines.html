@@ -4,7 +4,8 @@
 *{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#172534;font:15px system-ui,sans-serif}main{max-width:1300px;margin:auto;padding:12px}header,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header strong{font-size:20px;margin-right:auto}button,a,select{font:inherit;min-height:42px;border:1px solid #b9c7d2;border-radius:8px;background:white;color:inherit;padding:8px 12px}a{text-decoration:none}button{cursor:pointer}button:disabled{opacity:.45}.primary,button[aria-pressed=true]{background:#174f77;color:white}textarea{width:100%;min-height:320px;resize:vertical;border:1px solid #b9c7d2;border-radius:8px;padding:10px;font:14px/1.45 ui-monospace,monospace}section{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px 0;padding:10px}.row{margin:7px 0}.stage{height:clamp(300px,50vh,680px);background:#eef3f8;overflow:hidden;border-radius:8px}.stage canvas,.stage img{width:100%;height:100%;display:block;object-fit:contain}.stage canvas{touch-action:none}small{color:#465c70}#status{overflow-wrap:anywhere;min-height:24px}pre{white-space:pre-wrap;overflow-wrap:anywhere} [hidden]{display:none!important}
 
 .example-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:8px 0}.example-card{display:flex;flex-direction:column;gap:4px;text-align:left;align-items:flex-start;border:1px solid #b9c7d2;border-radius:8px;padding:10px;min-height:96px}.example-card:hover{border-color:#174f77}.example-card span{font-size:13px;color:#465c70}#commandResults{max-height:280px;overflow:auto}input{font:inherit;border:1px solid #b9c7d2;border-radius:8px;padding:9px;min-height:42px;max-width:100%}details details{padding:8px} [hidden]{display:none!important}
-</style></head><body><main>
+</style><link rel="stylesheet" href="./src/workspace-layout.css">
+</head><body><main>
 <header><strong>CAD &amp; PCB engines</strong><a href="./index.html">Mesh workspace</a></header>
 <div class="row"><button id="cad" aria-pressed="true">Solid CAD</button><button id="pcb" aria-pressed="false">PCB design</button></div>
 <details id="exampleGallery">
@@ -49,4 +50,5 @@
 <div class="stage" id="pcbStage" hidden><img id="svg" alt="PCB preview"></div>
 <p id="status" role="status">Choose an example and generate it.</p><pre id="issues" hidden></pre></section>
 <small>Dimensions use millimetres. Edit the JSON to change the design. CAD runs with OpenCascade and PCB generation uses tscircuit in separate workers.</small>
-</main><script type="module" src="./src/workbench.js"></script></body></html>
+</main><script type="module" src="./src/workbench.js"></script><script type="module" src="./src/workspace-layout.js"></script>
+</body></html>
