@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Geometry Compiler</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#172534;font:15px system-ui,sans-serif}button,select,input,textarea{font:inherit;color:inherit}button,select,input{min-height:42px;border:1px solid #b9c7d2;border-radius:8px;background:white;padding:7px 10px}button{cursor:pointer}button[aria-pressed=true],.primary{background:#174f77;color:white;border-color:#174f77}button:disabled{opacity:.45}header,nav,.tools,.row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}header,nav,.tools{padding:8px 12px;background:white;border-bottom:1px solid #d3dce4}header strong{font-size:19px;margin-right:auto}main{max-width:1500px;margin:auto}.stage{position:relative;height:clamp(280px,55vh,760px);background:#eaf0f5;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none}#status{padding:8px 12px;background:#fff;border-block:1px solid #d3dce4;min-height:38px;overflow-wrap:anywhere}.panel{padding:12px;background:white;border-top:1px solid #d3dce4}.row{margin:6px 0}details{padding:10px 12px;background:white;border-top:1px solid #d3dce4}summary{cursor:pointer;font-weight:600;min-height:30px}textarea{width:100%;min-height:110px;border:1px solid #b9c7d2;border-radius:8px;padding:8px;font:13px ui-monospace,monospace}small{color:#465c70}label{display:inline-flex;align-items:center;gap:5px}input[type=number]{width:88px} [hidden]{display:none!important}#modal{position:absolute;top:10px;left:10px;background:#fff;padding:8px;border-radius:8px;box-shadow:0 2px 10px #0003;pointer-events:none}
+</style></head><body>
+<main><header><strong>Geometry Compiler</strong><button id="open">Open STL / project</button><button id="save">Save project</button><input id="file" type="file" accept=".stl,.json,model/stl" hidden></header>
+<nav><button id="cadTab" aria-pressed="true">3D model</button><button id="pcbTab" aria-pressed="false">PCB</button><button id="undo">Undo</button><button id="redo">Redo</button></nav>
+<section id="cadTools" class="tools">
+<button id="object" aria-pressed="true">Object</button><button id="face" aria-pressed="false">Face</button><button id="box">+ Box</button>
+<select id="operation" aria-label="Operation"><option value="move">Move</option><option value="rotate">Rotate</option><option value="scale">Scale</option><option value="extrude">Extrude face</option></select>
+<select id="axis" aria-label="Axis"><option>x</option><option>y</option><option>z</option></select>
+<input id="amount" type="number" value="5" step="any" aria-label="Amount"><button class="primary" id="apply">Apply</button><button id="fit">Fit</button><button id="outSTL">STL</button></section>
+<section id="pcbTools" class="tools" hidden><button id="place" aria-pressed="true">Place</button><button id="route" aria-pressed="false">Route</button><button id="rotate">Rotate 90°</button><button id="check">Check</button><button id="addPart">+ Part</button><button id="removePart">Remove selected</button><button id="sample">Reset board</button></section>
+<section id="partForm" class="panel" hidden>
+<div class="row"><label>Reference <input id="partId" value="R2" maxlength="16" style="width:85px"></label>
+<label>Pad 1 net <input id="net1" value="VCC" maxlength="24" style="width:100px"></label>
+<label>Pad 2 net <input id="net2" value="GND" maxlength="24" style="width:100px"></label>
+<label>Spacing mm <input id="spacing" type="number" value="2.54" min="2" max="100" step="any"></label>
+<button id="insertPart" class="primary">Add</button><button id="cancelPart">Cancel</button></div></section>
+<div class="stage" id="cadStage"><canvas id="view" aria-label="3D model viewport"></canvas><div id="modal" hidden></div></div>
+<div class="stage" id="pcbStage" hidden><canvas id="board" aria-label="PCB placement and routing"></canvas></div>
+<div id="status" role="status">Loading viewport…</div>
+<div class="panel"><small id="hint">Drag to orbit. Pinch or scroll to zoom. Tap to select. Shift-drag to pan. Keyboard: Tab switches selection, G move, R rotate, S scale, E extrude in face mode. During a command, type an axis and value, then Enter.</small></div>
+<details><summary>Performance</summary><div class="row"><button id="metrics">Measure viewport</button><small id="metricText"></small></div></details>
+<details id="kicadPanel"><summary>KiCad viewer</summary>
+<small>Open KiCad 6+ schematic or board files locally. The viewer is read-only.</small>
+<div class="row"><button id="openKiCad">Open KiCad files</button><input id="kicadFiles" type="file" accept=".kicad_sch,.kicad_pcb" multiple hidden></div>
+<div id="kicadStatus" role="status"></div><div id="kicadMount" style="height:55vh;min-height:280px"></div></details>
+<details><summary>AI review &amp; commands</summary>
+<small>Copy the current design for review. Paste a JSON command or command array below. Commands are validated and applied together.</small>
+<div class="row"><button id="review">Prepare review</button><button id="copy">Copy review</button></div>
+<textarea id="packet" aria-label="Review packet or commands" placeholder='{"op":"move","axis":"x","value":5}'></textarea>
+<div class="row"><button id="run" class="primary">Apply commands</button><button id="clear">Clear</button></div></details>
+</main>
+<script src="engine.js"></script><script src="viewport.js"></script><script src="pcb.js"></script><script src="app.js"></script><script src="kicad-viewer.js"></script>
+</body></html>
