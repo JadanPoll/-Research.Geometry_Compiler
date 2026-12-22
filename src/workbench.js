@@ -1,14 +1,15 @@
 import '../engine.js';
 import '../viewport.js';
 import { EngineClient } from './engines/client.js';
-import { mountingPlate, roundBoss } from './examples/cad.js';
-import { ledBoard } from './examples/pcb.js';
+import { catalog } from './examples/catalog.js';
+import { installGallery } from './examples/gallery.js';
+import { installControls } from './controls/workspace.js';
+import { installDiagramNavigation } from './controls/diagram.js';
 const $ = id => document.getElementById(id);
 const clients = { cad: new EngineClient('cad'), pcb: new EngineClient('pcb') };
-const examples = {
-  cad: [['Mounting plate', mountingPlate], ['Bored boss', roundBoss]],
-  pcb: [['LED board', ledBoard]]
-};
+const examples = Object.fromEntries(['cad','pcb'].map(kind =>
+  [kind, catalog.filter(x => x.kind === kind).map(x => [x.title, x.document])]));
+let controls = null, meshOnly = false, diagram = null;
 let mode = 'cad', generation = 0, result = null, imageUrl = null, view = null, pcbView = 'pcb';
 const status = s => $('status').textContent = s;
 const read = () => JSON.parse($('document').value);
@@ -23,12 +24,13 @@ function invalidate() {
 }
 function selectMode(next) {
   generation++; clients[mode].stop(); mode = next; invalidate();
+  if ($('commandBar')) $('commandBar').hidden = mode !== 'cad';
   $('cad').setAttribute('aria-pressed', mode === 'cad');
   $('pcb').setAttribute('aria-pressed', mode === 'pcb');
   $('openStep').hidden = mode !== 'cad';
   $('cadStage').hidden = mode !== 'cad'; $('pcbStage').hidden = mode !== 'pcb';
   for (const id of ['fit','step','stl']) $(id).hidden = mode !== 'cad';
-  for (const id of ['boardView','schematicView','gerber','circuit']) $(id).hidden = mode !== 'pcb';
+  for (const id of ['boardView','schematicView','gerber','circuit','pcbFit']) $(id).hidden = mode !== 'pcb';
   $('example').replaceChildren(...examples[mode].map(([label], i) => {
     const option = document.createElement('option'); option.value = i; option.textContent = label; return option;
   }));
@@ -36,6 +38,7 @@ function selectMode(next) {
   view?.drawSoon(); status('Choose an example and generate it.');
 }
 function loadExample() {
+  meshOnly = false;
   $('document').value = JSON.stringify(examples[mode][Number($('example').value)][1], null, 2);
   invalidate();
 }
@@ -47,14 +50,28 @@ function showPcb() {
   if (!result || mode !== 'pcb') return;
   if (imageUrl) URL.revokeObjectURL(imageUrl);
   imageUrl = URL.createObjectURL(new Blob([pcbView === 'pcb' ? result.pcbSvg : result.schematicSvg], { type: 'image/svg+xml' }));
-  $('svg').src = imageUrl;
+  $('svg').src = imageUrl; diagram?.reset();
   $('boardView').setAttribute('aria-pressed', pcbView === 'pcb');
   $('schematicView').setAttribute('aria-pressed', pcbView === 'schematic');
 }
-$('cad').onclick = () => selectMode('cad');
-$('pcb').onclick = () => selectMode('pcb');
-$('example').onchange = loadExample;
-$('document').oninput = invalidate;
+$('cad').onclick = () => { clearExampleLink(); controls?.checkpoint(); selectMode('cad'); };
+$('pcb').onclick = () => { clearExampleLink(); controls?.checkpoint(); selectMode('pcb'); };
+$('example').onchange = () => { clearExampleLink(); controls?.checkpoint(); loadExample(); };
+function clearExampleLink() {
+  if (location.hash.startsWith('#example=')) {
+    const url = new URL(location.href); url.hash = '';
+    try { history.replaceState(null, '', url.href); } catch {}
+  }
+}
+function stopGeneration() {
+  generation++; clients[mode].stop(); $('run').disabled = false; $('cancel').disabled = true;
+}
+$('document').oninput = () => {
+  clearExampleLink(); meshOnly = false;
+  status("Document changed. Generate to update the preview.");
+  if (!$('cancel').disabled) stopGeneration();
+  invalidate();
+};
 $('run').onclick = async () => {
   const ticket = ++generation, current = mode;
   invalidate(); $('issues').hidden = true;
@@ -86,6 +103,7 @@ $('cancel').onclick = () => {
   generation++; clients[mode].stop(); $('cancel').disabled = true; $('run').disabled = false; status('Generation cancelled.');
 };
 $('fit').onclick = () => view?.fit(view.mesh);
+$('pcbFit').onclick = () => diagram?.reset();
 $('boardView').onclick = () => { pcbView = 'pcb'; showPcb(); };
 $('schematicView').onclick = () => { pcbView = 'schematic'; showPcb(); };
 $('step').onclick = () => result && save('model.step', result.step);
@@ -107,7 +125,7 @@ $('file').onchange = async e => {
     const doc = JSON.parse(await f.text());
     const next = doc.schema === 'geometry-compiler.cad.v1' ? 'cad' : doc.schema === 'geometry-compiler.pcb.v1' ? 'pcb' : null;
     if (!next) throw new Error('Unsupported document.');
-    selectMode(next); $('document').value = JSON.stringify(doc, null, 2); status('Document opened. Generate to evaluate it.');
+    clearExampleLink(); selectMode(next); $('document').value = JSON.stringify(doc, null, 2); status('Document opened. Generate to evaluate it.');
   } catch (err) { status(err.message); }
 };
 selectMode('cad');
@@ -127,10 +145,11 @@ $('stepFile').onchange = async e => {
 
 // Shared entry for files selected in the repository browser.
 window.openEngineeringFile = async function(name, bytes) {
+  clearExampleLink();
   try {
     if (/\.stl$/i.test(name)) {
       const mesh = Geometry.parseSTL(bytes);
-      selectMode('cad');
+      selectMode('cad'); meshOnly = true;
       view?.update(mesh, null); view?.fit(mesh);
       result = { stl: new Blob([bytes], { type: 'model/stl' }) };
       $('stl').disabled = false;
@@ -150,7 +169,7 @@ window.openEngineeringFile = async function(name, bytes) {
       if (!next) throw new Error('This JSON is not a supported engineering document.');
       selectMode(next); $('document').value = JSON.stringify(doc, null, 2);
     } else throw new Error('Unsupported engineering document.');
-    status('Repository file opened. Generate to evaluate it.');
+    status('File opened. Generate to evaluate it.');
     document.getElementById('document').scrollIntoView({ behavior: 'smooth', block: 'center' });
   } catch (e) { status(e.message); }
 };
@@ -166,3 +185,32 @@ if (localFile) {
     catch (e) { status(e.message); }
   };
 }
+
+function openCatalog(id) {
+  const entry = catalog.find(x => x.id === id);
+  if (!entry) return;
+  controls?.checkpoint();
+  selectMode(entry.kind);
+  $('example').value = String(catalog.filter(x => x.kind === entry.kind).findIndex(x => x.id === id));
+  loadExample(); $('run').click();
+}
+diagram = installDiagramNavigation($('pcbStage'), $('svg'));
+controls = installControls({
+  getSnapshot: () => ({ mode, text: $('document').value }),
+  restore: state => {
+    clearExampleLink(); selectMode(state.mode); $('document').value = state.text;
+    invalidate();
+    try { JSON.parse(state.text); $('run').click(); }
+    catch { status('Document restored. Fix JSON before generating.'); }
+  },
+  getView: () => view, getMode: () => mode, isMeshOnly: () => meshOnly,
+  getPivot: () => {
+    if (!result?.mesh || !view?.mesh?.vertices.length) return null;
+    const lo = [Infinity,Infinity,Infinity], hi = [-Infinity,-Infinity,-Infinity];
+    for (const p of view.mesh.vertices) for (let i=0;i<3;i++) { lo[i]=Math.min(lo[i],p[i]); hi[i]=Math.max(hi[i],p[i]); }
+    return lo.map((v,i)=>(v+hi[i])/2);
+  }, read,
+  write: doc => { clearExampleLink(); stopGeneration(); $('document').value = JSON.stringify(doc, null, 2); invalidate(); },
+  generate: () => $('run').click()
+});
+installGallery(openCatalog);

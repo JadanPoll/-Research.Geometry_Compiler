@@ -3,6 +3,8 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#172534;font:15px system-ui,sans-serif}main{max-width:1300px;margin:auto;padding:12px}header,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header strong{font-size:20px;margin-right:auto}button,a,select{font:inherit;min-height:42px;border:1px solid #b9c7d2;border-radius:8px;background:white;color:inherit;padding:8px 12px}a{text-decoration:none}button{cursor:pointer}button:disabled{opacity:.45}.primary,button[aria-pressed=true]{background:#174f77;color:white}textarea{width:100%;min-height:320px;resize:vertical;border:1px solid #b9c7d2;border-radius:8px;padding:10px;font:14px/1.45 ui-monospace,monospace}section{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px 0;padding:10px}.row{margin:7px 0}.stage{height:clamp(300px,50vh,680px);background:#eef3f8;overflow:hidden;border-radius:8px}.stage canvas,.stage img{width:100%;height:100%;display:block;object-fit:contain}.stage canvas{touch-action:none}small{color:#465c70}#status{overflow-wrap:anywhere;min-height:24px}pre{white-space:pre-wrap;overflow-wrap:anywhere} [hidden]{display:none!important}
 details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px 0;padding:10px}summary{cursor:pointer;font-weight:600}.repo-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:5px;max-height:300px;overflow:auto}.repo-list button{text-align:left;overflow-wrap:anywhere}#repoSource{height:100%;overflow:auto;margin:0;padding:12px;white-space:pre}#repoFrame{width:100%;height:100%;border:0}#repoStatus{overflow-wrap:anywhere}
+
+.example-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:8px 0}.example-card{display:flex;flex-direction:column;gap:4px;text-align:left;align-items:flex-start;border:1px solid #b9c7d2;border-radius:8px;padding:10px;min-height:96px}.example-card:hover{border-color:#174f77}.example-card span{font-size:13px;color:#465c70}#commandResults{max-height:280px;overflow:auto}input{font:inherit;border:1px solid #b9c7d2;border-radius:8px;padding:9px;min-height:42px;max-width:100%}details details{padding:8px} [hidden]{display:none!important}
 </style></head><body><main>
 <header><strong>CAD &amp; PCB engines</strong><button id="portableOpen">Open file</button><input id="portableFile" type="file" accept=".stl,.step,.stp,.json" hidden><a href="#repository" onclick="document.getElementById('repoPanel').open=true">GitHub files</a></header>
 <details id="repoPanel"><summary id="repository">GitHub repository</summary>
@@ -15,10 +17,44 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
 <div class="stage" id="repoStage"><canvas id="repoCanvas" hidden aria-label="Repository STL preview"></canvas><pre id="repoSource" hidden></pre><iframe id="repoFrame" sandbox="allow-scripts" title="Sandboxed HTML preview" hidden></iframe></div></div>
 </details>
 <div class="row"><button id="cad" aria-pressed="true">Solid CAD</button><button id="pcb" aria-pressed="false">PCB design</button></div>
-<section><div class="row"><label for="example">Example</label><select id="example"></select><button id="open">Open JSON</button><button id="openStep">Import STEP</button><input id="stepFile" type="file" accept=".step,.stp" hidden><input id="file" type="file" accept=".json,application/json" hidden><button id="save">Save JSON</button></div>
+<details id="exampleGallery">
+<summary>Examples</summary>
+<div class="row"><label for="exampleFilter">Show</label><select id="exampleFilter"><option value="all">All designs</option><option value="cad">Solid CAD</option><option value="pcb">PCB</option></select></div>
+<div id="exampleCards" class="example-grid"></div>
+</details>
+<div id="commandBar">
+<div class="row" id="commandToolbar"></div>
+<details><summary>Views</summary><div class="row">
+<button data-command="view.front">Front</button><button data-command="view.right">Right</button><button data-command="view.top">Top</button><button data-command="view.back">Back</button><button data-command="view.left">Left</button><button data-command="view.bottom">Bottom</button><button data-command="view.isometric">Isometric</button><button data-command="view.projection">Perspective / Ortho</button>
+</div></details>
+</div>
+<section id="transformPanel" hidden>
+<strong id="transformTitle"></strong><div><small id="transformHint"></small></div>
+<div class="row" id="transformAxes"><button id="axisx">X</button><button id="axisy">Y</button><button id="axisz">Z</button></div>
+<div class="row"><input id="transformValue" type="text" inputmode="decimal" aria-label="Transform value"><button id="transformApply" class="primary">Apply</button><button id="transformCancel">Cancel</button></div>
+</section>
+<section id="commandSearchPanel" hidden>
+<div class="row"><input id="commandQuery" type="search" placeholder="Search commands"><button id="closeCommandSearch">Close</button></div>
+<div id="commandResults" class="example-grid"></div>
+</section>
+<details id="controlSettings"><summary>Navigation &amp; keymap</summary>
+<div class="row"><label for="keymapPreset">Controls</label><select id="keymapPreset"><option value="blender">Blender-inspired</option><option value="fusion">Fusion-inspired</option></select>
+<label for="navigationMode">Input</label><select id="navigationMode"><option value="trackpad">Touch / trackpad</option><option value="mouse">Mouse wheel</option></select></div>
+<small>One finger orbits. Two fingers pan and pinch to zoom. In trackpad mode, scrolling pans and pinch zooms. In mouse mode, the wheel zooms. Middle drag follows the selected preset, with Shift reversing its behavior.</small>
+<details><summary>Customize toolbar and keyboard</summary>
+<small>Map key names to the command IDs below. Use names such as g, ctrl+z, F3 and Numpad1.</small>
+<label for="keymapText">Keyboard bindings</label>
+<textarea id="keymapText" aria-label="Keyboard bindings JSON" spellcheck="false"></textarea>
+<label for="toolbarText">Toolbar labels and command IDs</label>
+<textarea id="toolbarText" aria-label="Toolbar configuration JSON" spellcheck="false"></textarea>
+<div class="row"><button id="applyKeymap">Save controls</button><button id="resetKeymap">Restore preset</button></div>
+<small id="keymapStatus" role="status"></small><details><summary>Command IDs</summary><pre id="commandIds"></pre></details>
+</details></details>
+
+<section><div class="row"><label for="example" hidden>Example</label><select id="example" hidden></select><button id="open">Open JSON</button><button id="openStep">Import STEP</button><input id="stepFile" type="file" accept=".step,.stp" hidden><input id="file" type="file" accept=".json,application/json" hidden><button id="save">Save JSON</button></div>
 <textarea id="document" spellcheck="false" aria-label="Engineering document"></textarea>
 <div class="row"><button id="run" class="primary">Generate</button><button id="cancel" disabled>Cancel</button></div></section>
-<section><div class="row"><button id="boardView" hidden>Board</button><button id="schematicView" hidden>Schematic</button><button id="fit" hidden>Fit</button><button id="step" disabled hidden>STEP</button><button id="stl" disabled hidden>STL</button><button id="gerber" disabled hidden>Gerbers</button><button id="circuit" disabled hidden>Circuit JSON</button></div>
+<section><div class="row"><button id="boardView" hidden>Board</button><button id="schematicView" hidden>Schematic</button><button id="pcbFit" hidden>Fit</button><button id="fit" hidden>Fit</button><button id="step" disabled hidden>STEP</button><button id="stl" disabled hidden>STL</button><button id="gerber" disabled hidden>Gerbers</button><button id="circuit" disabled hidden>Circuit JSON</button></div>
 <div class="stage" id="cadStage"><canvas id="view" aria-label="Solid CAD preview"></canvas></div>
 <div class="stage" id="pcbStage" hidden><img id="svg" alt="PCB preview"></div>
 <p id="status" role="status">Choose an example and generate it.</p><pre id="issues" hidden></pre></section>
@@ -163,6 +199,9 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
         this.face = null;
         this.points = /* @__PURE__ */ new Map();
         this.frame = 0;
+        this.navigation = "trackpad";
+        this.keymap = "blender";
+        this.orthographic = false;
         const g = this.gl = canvas.getContext("webgl", { antialias: true, alpha: false });
         if (!g) throw Error("WebGL unavailable");
         const shader = (type, src) => {
@@ -175,10 +214,11 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
         const p = this.program = g.createProgram();
         g.attachShader(p, shader(g.VERTEX_SHADER, `
    attribute vec3 pos; attribute vec3 nor; attribute vec3 col;
-   uniform vec3 eye; uniform vec3 rightV; uniform vec3 upV; uniform vec3 forwardV; uniform float aspect; uniform vec2 clip;
+   uniform vec3 eye; uniform vec3 rightV; uniform vec3 upV; uniform vec3 forwardV; uniform float aspect; uniform vec2 clip; uniform vec2 orthoClip; uniform float ortho; uniform float distanceV;
    varying vec3 color;
    void main(){vec3 v=pos-eye;float z=dot(v,forwardV);float f=2.1;
-    gl_Position=vec4(dot(v,rightV)*f/aspect,dot(v,upV)*f,clip.x*z+clip.y,z);
+    if(ortho>0.5)gl_Position=vec4(dot(v,rightV)*f/aspect/distanceV,dot(v,upV)*f/distanceV,orthoClip.x*z+orthoClip.y,1.0);
+    else gl_Position=vec4(dot(v,rightV)*f/aspect,dot(v,upV)*f,clip.x*z+clip.y,z);
     float l=length(nor)<0.1?1.0:0.38+0.62*abs(dot(normalize(nor),normalize(vec3(0.4,-0.6,1.0))));
     color=col*l;
    }`));
@@ -187,7 +227,7 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
         if (!g.getProgramParameter(p, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(p));
         g.useProgram(p);
         this.attrs = ["pos", "nor", "col"].map((n) => g.getAttribLocation(p, n));
-        this.uni = Object.fromEntries(["eye", "rightV", "upV", "forwardV", "aspect", "clip"].map((n) => [n, g.getUniformLocation(p, n)]));
+        this.uni = Object.fromEntries(["eye", "rightV", "upV", "forwardV", "aspect", "clip", "orthoClip", "ortho", "distanceV"].map((n) => [n, g.getUniformLocation(p, n)]));
         this.buffers = [g.createBuffer(), g.createBuffer(), g.createBuffer(), g.createBuffer()];
         let grid = [];
         const vertex = (p2, c) => grid.push(...p2, 0, 0, 0, ...c);
@@ -207,45 +247,92 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
         });
         const xy = (e) => [e.clientX, e.clientY];
         canvas.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
           canvas.setPointerCapture(e.pointerId);
-          this.points.set(e.pointerId, { xy: xy(e), start: xy(e), button: e.button, moved: false });
+          this.points.set(e.pointerId, { xy: xy(e), start: xy(e), button: e.button, type: e.pointerType, moved: false });
+          if (this.points.size > 1) for (const p2 of this.points.values()) p2.moved = true;
         });
         canvas.addEventListener("pointermove", (e) => {
           const p2 = this.points.get(e.pointerId);
           if (!p2) return;
           const old = p2.xy, now = xy(e), dx = now[0] - old[0], dy = now[1] - old[1];
           const other = [...this.points.entries()].find(([id]) => id !== e.pointerId)?.[1];
-          if (other) {
-            let a = Math.hypot(old[0] - other.xy[0], old[1] - other.xy[1]), b = Math.hypot(now[0] - other.xy[0], now[1] - other.xy[1]);
-            if (a > 2 && b > 2) this.distance = Math.max(1, Math.min(1e7, this.distance * a / b));
+          if (other && p2.type === "touch") {
+            this.pan(dx / 2, dy / 2);
+            const a = Math.hypot(old[0] - other.xy[0], old[1] - other.xy[1]), b = Math.hypot(now[0] - other.xy[0], now[1] - other.xy[1]);
+            if (a > 3 && b > 3) this.zoom(a / b);
             p2.moved = other.moved = true;
-          } else if (p2.button === 2 || e.shiftKey) {
-            const { right, up } = this.camera();
-            this.target = add(this.target, add(mul(right, -dx * this.distance / Math.max(1, canvas.clientHeight) * 0.48), mul(up, dy * this.distance / Math.max(1, canvas.clientHeight) * 0.48)));
-            p2.moved = true;
           } else if (Math.hypot(now[0] - p2.start[0], now[1] - p2.start[1]) > 3 || p2.moved) {
-            this.yaw -= dx * 8e-3;
-            this.pitch = Math.max(-1.52, Math.min(1.52, this.pitch + dy * 8e-3));
+            const middle = p2.button === 1;
+            const pan = p2.button === 2 || (middle ? this.keymap === "fusion" ? !e.shiftKey : e.shiftKey : e.shiftKey);
+            if (pan) this.pan(dx, dy);
+            else this.orbit(dx, dy);
             p2.moved = true;
           }
           p2.xy = now;
           this.drawSoon();
         });
         const end = (e) => {
-          let p2 = this.points.get(e.pointerId);
+          const p2 = this.points.get(e.pointerId);
           if (p2 && !p2.moved && p2.button === 0 && e.type === "pointerup") this.pick(this.hit(e.clientX, e.clientY));
           this.points.delete(e.pointerId);
         };
         canvas.addEventListener("pointerup", end);
         canvas.addEventListener("pointercancel", end);
+        canvas.addEventListener("lostpointercapture", end);
         canvas.addEventListener("contextmenu", (e) => e.preventDefault());
         canvas.addEventListener("wheel", (e) => {
           e.preventDefault();
-          this.distance = Math.max(1, Math.min(1e7, this.distance * Math.exp(e.deltaY * 1e-3)));
-          this.drawSoon();
+          const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1;
+          if (e.ctrlKey || this.navigation === "mouse") this.zoom(Math.exp(Math.max(-2, Math.min(2, e.deltaY * unit * 1e-3))));
+          else this.pan(-e.deltaX * unit, -e.deltaY * unit);
+        }, { passive: false });
+        let gestureScale = 1;
+        canvas.addEventListener("gesturestart", (e) => {
+          e.preventDefault();
+          gestureScale = e.scale || 1;
+        }, { passive: false });
+        canvas.addEventListener("gesturechange", (e) => {
+          e.preventDefault();
+          const scale = e.scale || 1;
+          this.zoom(gestureScale / scale);
+          gestureScale = scale;
+        }, { passive: false });
+        canvas.addEventListener("gestureend", (e) => {
+          e.preventDefault();
+          gestureScale = 1;
         }, { passive: false });
         new ResizeObserver(() => this.drawSoon()).observe(canvas);
         this.drawSoon();
+      }
+      pan(dx, dy) {
+        const { right, up } = this.camera(), k = this.distance / (Math.max(1, this.canvas.clientHeight) * 1.05);
+        this.target = add(this.target, add(mul(right, -dx * k), mul(up, dy * k)));
+        this.drawSoon();
+      }
+      zoom(factor) {
+        this.distance = Math.max(1, Math.min(1e7, this.distance * factor));
+        this.drawSoon();
+      }
+      orbit(dx, dy) {
+        this.yaw -= dx * 8e-3;
+        this.pitch = Math.max(-1.5707, Math.min(1.5707, this.pitch + dy * 8e-3));
+        this.drawSoon();
+      }
+      setView(name) {
+        const angles = { front: [-Math.PI / 2, 0], back: [Math.PI / 2, 0], right: [0, 0], left: [Math.PI, 0], top: [-Math.PI / 2, 1.5707], bottom: [-Math.PI / 2, -1.5707], isometric: [0.85, 0.55] };
+        if (angles[name]) {
+          [this.yaw, this.pitch] = angles[name];
+          this.drawSoon();
+        }
+      }
+      toggleProjection() {
+        this.orthographic = !this.orthographic;
+        this.drawSoon();
+      }
+      setNavigation({ navigation = this.navigation, keymap = this.keymap } = {}) {
+        this.navigation = navigation;
+        this.keymap = keymap;
       }
       camera() {
         let dir = [Math.cos(this.pitch) * Math.cos(this.yaw), Math.cos(this.pitch) * Math.sin(this.yaw), Math.sin(this.pitch)];
@@ -301,10 +388,12 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
         if (!this.mesh) return null;
         let r = this.canvas.getBoundingClientRect(), { eye, forward, right, up } = this.camera();
         let nx = 2 * (x - r.left) / r.width - 1, ny = 1 - 2 * (y - r.top) / r.height;
-        let d = norm(add(forward, add(mul(right, nx * r.width / r.height / 2.1), mul(up, ny / 2.1))));
+        let offset = add(mul(right, nx * r.width / r.height / 2.1), mul(up, ny / 2.1));
+        let origin = this.orthographic ? add(eye, mul(offset, this.distance)) : eye;
+        let d = this.orthographic ? forward : norm(add(forward, offset));
         let best = Infinity, face = null;
         for (let [a, b, c, fi] of this.tris) {
-          let t = rayHit(eye, d, this.mesh.vertices[a], this.mesh.vertices[b], this.mesh.vertices[c]);
+          let t = rayHit(origin, d, this.mesh.vertices[a], this.mesh.vertices[b], this.mesh.vertices[c]);
           if (t < best) {
             best = t;
             face = fi;
@@ -332,6 +421,9 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
         g.uniform1f(this.uni.aspect, w / h);
         let near = Math.max(1e-3, this.distance / 1e4), far = this.distance * 10 + 1e3;
         g.uniform2f(this.uni.clip, (far + near) / (far - near), -2 * far * near / (far - near));
+        g.uniform2f(this.uni.orthoClip, 2 / (far - near), -(far + near) / (far - near));
+        g.uniform1f(this.uni.ortho, this.orthographic ? 1 : 0);
+        g.uniform1f(this.uni.distanceV, this.distance);
         const draw = (i, mode2) => {
           let b = this.buffers[i];
           if (!b.count) return;
@@ -478,58 +570,1021 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
     }
   };
 
-  // src/examples/cad.js
-  var mountingPlate = {
+  // examples/cad/mounting-plate.json
+  var mounting_plate_default = {
     schema: "geometry-compiler.cad.v1",
-    parameters: { width: 60, depth: 36, thickness: 5, holeRadius: 2.2, inset: 6 },
+    parameters: {
+      width: 60,
+      depth: 36,
+      thickness: 5,
+      holeRadius: 2.2,
+      inset: 6
+    },
     features: [
-      { id: "plate", op: "box", width: "$width", depth: "$depth", height: "$thickness" },
-      { id: "hole", op: "cylinder", radius: "$holeRadius", height: 20, origin: ["$inset", "$inset", -5] },
-      { id: "hole2", op: "translate", source: "hole", vector: [{ sub: [{ sub: ["$width", "$inset"] }, "$inset"] }, 0, 0] },
-      { id: "hole3", op: "translate", source: "hole", vector: [0, { sub: [{ sub: ["$depth", "$inset"] }, "$inset"] }, 0] },
-      { id: "hole4", op: "translate", source: "hole", vector: [{ sub: [{ sub: ["$width", "$inset"] }, "$inset"] }, { sub: [{ sub: ["$depth", "$inset"] }, "$inset"] }, 0] },
-      { id: "pair1", op: "subtract", a: "plate", b: "hole" },
-      { id: "pair2", op: "subtract", a: "pair1", b: "hole2" },
-      { id: "pair3", op: "subtract", a: "pair2", b: "hole3" },
-      { id: "finished", op: "subtract", a: "pair3", b: "hole4" }
-    ],
-    output: "finished"
-  };
-  var roundBoss = {
-    schema: "geometry-compiler.cad.v1",
-    parameters: { radius: 12, bore: 3, height: 18 },
-    features: [
-      { id: "body", op: "cylinder", radius: "$radius", height: "$height" },
-      { id: "bore", op: "cylinder", radius: "$bore", height: "$height" },
-      { id: "finished", op: "subtract", a: "body", b: "bore" }
+      {
+        id: "plate",
+        op: "box",
+        width: "$width",
+        depth: "$depth",
+        height: "$thickness"
+      },
+      {
+        id: "hole",
+        op: "cylinder",
+        radius: "$holeRadius",
+        height: 20,
+        origin: [
+          "$inset",
+          "$inset",
+          -5
+        ]
+      },
+      {
+        id: "hole2",
+        op: "translate",
+        source: "hole",
+        vector: [
+          {
+            sub: [
+              {
+                sub: [
+                  "$width",
+                  "$inset"
+                ]
+              },
+              "$inset"
+            ]
+          },
+          0,
+          0
+        ]
+      },
+      {
+        id: "hole3",
+        op: "translate",
+        source: "hole",
+        vector: [
+          0,
+          {
+            sub: [
+              {
+                sub: [
+                  "$depth",
+                  "$inset"
+                ]
+              },
+              "$inset"
+            ]
+          },
+          0
+        ]
+      },
+      {
+        id: "hole4",
+        op: "translate",
+        source: "hole",
+        vector: [
+          {
+            sub: [
+              {
+                sub: [
+                  "$width",
+                  "$inset"
+                ]
+              },
+              "$inset"
+            ]
+          },
+          {
+            sub: [
+              {
+                sub: [
+                  "$depth",
+                  "$inset"
+                ]
+              },
+              "$inset"
+            ]
+          },
+          0
+        ]
+      },
+      {
+        id: "pair1",
+        op: "subtract",
+        a: "plate",
+        b: "hole"
+      },
+      {
+        id: "pair2",
+        op: "subtract",
+        a: "pair1",
+        b: "hole2"
+      },
+      {
+        id: "pair3",
+        op: "subtract",
+        a: "pair2",
+        b: "hole3"
+      },
+      {
+        id: "finished",
+        op: "subtract",
+        a: "pair3",
+        b: "hole4"
+      }
     ],
     output: "finished"
   };
 
-  // src/examples/pcb.js
-  var ledBoard = {
+  // examples/cad/bored-boss.json
+  var bored_boss_default = {
+    schema: "geometry-compiler.cad.v1",
+    parameters: {
+      radius: 12,
+      bore: 3,
+      height: 18
+    },
+    features: [
+      {
+        id: "body",
+        op: "cylinder",
+        radius: "$radius",
+        height: "$height"
+      },
+      {
+        id: "bore",
+        op: "cylinder",
+        radius: "$bore",
+        height: "$height"
+      },
+      {
+        id: "finished",
+        op: "subtract",
+        a: "body",
+        b: "bore"
+      }
+    ],
+    output: "finished"
+  };
+
+  // examples/cad/angle-bracket.json
+  var angle_bracket_default = {
+    schema: "geometry-compiler.cad.v1",
+    parameters: {
+      width: 35,
+      depth: 25,
+      wall: 4,
+      height: 25
+    },
+    features: [
+      {
+        id: "base",
+        op: "box",
+        width: "$width",
+        depth: "$depth",
+        height: "$wall"
+      },
+      {
+        id: "upright",
+        op: "box",
+        width: "$width",
+        depth: "$wall",
+        height: "$height",
+        origin: [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        id: "bracket",
+        op: "union",
+        a: "base",
+        b: "upright"
+      }
+    ],
+    output: "bracket"
+  };
+
+  // examples/cad/open-enclosure.json
+  var open_enclosure_default = {
+    schema: "geometry-compiler.cad.v1",
+    parameters: {
+      width: 50,
+      depth: 35,
+      height: 22,
+      wall: 2
+    },
+    features: [
+      {
+        id: "outer",
+        op: "box",
+        width: "$width",
+        depth: "$depth",
+        height: "$height"
+      },
+      {
+        id: "cavity",
+        op: "box",
+        origin: [
+          "$wall",
+          "$wall",
+          "$wall"
+        ],
+        width: {
+          sub: [
+            {
+              sub: [
+                "$width",
+                "$wall"
+              ]
+            },
+            "$wall"
+          ]
+        },
+        depth: {
+          sub: [
+            {
+              sub: [
+                "$depth",
+                "$wall"
+              ]
+            },
+            "$wall"
+          ]
+        },
+        height: "$height"
+      },
+      {
+        id: "shell",
+        op: "subtract",
+        a: "outer",
+        b: "cavity"
+      }
+    ],
+    output: "shell"
+  };
+
+  // examples/cad/stepped-shaft.json
+  var stepped_shaft_default = {
+    schema: "geometry-compiler.cad.v1",
+    parameters: {
+      shaftRadius: 5,
+      headRadius: 9,
+      length: 30
+    },
+    features: [
+      {
+        id: "shaft",
+        op: "cylinder",
+        radius: "$shaftRadius",
+        height: "$length"
+      },
+      {
+        id: "head",
+        op: "cylinder",
+        radius: "$headRadius",
+        height: 8,
+        origin: [
+          0,
+          0,
+          25
+        ]
+      },
+      {
+        id: "finished",
+        op: "union",
+        a: "shaft",
+        b: "head"
+      }
+    ],
+    output: "finished"
+  };
+
+  // examples/cad/extruded-profile.json
+  var extruded_profile_default = {
+    schema: "geometry-compiler.cad.v1",
+    parameters: {
+      thickness: 6
+    },
+    features: [
+      {
+        id: "profile",
+        op: "extrude",
+        profile: "polygon",
+        plane: "XY",
+        points: [
+          [
+            0,
+            0
+          ],
+          [
+            30,
+            0
+          ],
+          [
+            30,
+            8
+          ],
+          [
+            15,
+            8
+          ],
+          [
+            15,
+            22
+          ],
+          [
+            0,
+            22
+          ]
+        ],
+        distance: "$thickness"
+      }
+    ],
+    output: "profile"
+  };
+
+  // examples/pcb/led-indicator.json
+  var led_indicator_default = {
     schema: "geometry-compiler.pcb.v1",
     width: 40,
     height: 25,
     parts: [
-      { id: "J1", type: "pinheader", footprint: "pinrow2", pinCount: 2, x: -14, y: 0, schX: -4, schY: 0 },
-      { id: "R1", type: "resistor", value: "330", footprint: "0805", x: 0, y: 4, schX: 0, schY: 2 },
-      { id: "D1", type: "led", footprint: "0603", x: 10, y: 0, schX: 4, schY: 0 }
+      {
+        id: "J1",
+        type: "pinheader",
+        footprint: "pinrow2",
+        pinCount: 2,
+        x: -14,
+        y: 0,
+        schX: -4,
+        schY: 0
+      },
+      {
+        id: "R1",
+        type: "resistor",
+        value: "330",
+        footprint: "0805",
+        x: 0,
+        y: 4,
+        schX: 0,
+        schY: 2
+      },
+      {
+        id: "D1",
+        type: "led",
+        footprint: "0603",
+        x: 10,
+        y: 0,
+        schX: 4,
+        schY: 0
+      }
     ],
     nets: [
-      { name: "VCC", pins: ["J1.pin1", "R1.pin1"] },
-      { name: "LED", pins: ["R1.pin2", "D1.anode"] },
-      { name: "GND", pins: ["D1.cathode", "J1.pin2"] }
+      {
+        name: "VCC",
+        pins: [
+          "J1.pin1",
+          "R1.pin1"
+        ]
+      },
+      {
+        name: "LED",
+        pins: [
+          "R1.pin2",
+          "D1.anode"
+        ]
+      },
+      {
+        name: "GND",
+        pins: [
+          "D1.cathode",
+          "J1.pin2"
+        ]
+      }
     ]
   };
+
+  // examples/pcb/voltage-divider.json
+  var voltage_divider_default = {
+    schema: "geometry-compiler.pcb.v1",
+    width: 45,
+    height: 30,
+    parts: [
+      {
+        id: "J1",
+        type: "pinheader",
+        footprint: "pinrow2",
+        pinCount: 2,
+        x: -16,
+        y: 0
+      },
+      {
+        id: "R1",
+        type: "resistor",
+        footprint: "0805",
+        value: "10k",
+        x: -4,
+        y: 5
+      },
+      {
+        id: "R2",
+        type: "resistor",
+        footprint: "0805",
+        value: "10k",
+        x: 4,
+        y: -5
+      },
+      {
+        id: "J2",
+        type: "pinheader",
+        footprint: "pinrow2",
+        pinCount: 2,
+        x: 16,
+        y: 0
+      }
+    ],
+    nets: [
+      {
+        name: "VIN",
+        pins: [
+          "J1.pin1",
+          "R1.pin1"
+        ]
+      },
+      {
+        name: "OUT",
+        pins: [
+          "R1.pin2",
+          "R2.pin1",
+          "J2.pin1"
+        ]
+      },
+      {
+        name: "GND",
+        pins: [
+          "R2.pin2",
+          "J1.pin2",
+          "J2.pin2"
+        ]
+      }
+    ]
+  };
+
+  // examples/pcb/rc-low-pass.json
+  var rc_low_pass_default = {
+    schema: "geometry-compiler.pcb.v1",
+    width: 45,
+    height: 30,
+    parts: [
+      {
+        id: "J1",
+        type: "pinheader",
+        footprint: "pinrow2",
+        pinCount: 2,
+        x: -16,
+        y: 0
+      },
+      {
+        id: "R1",
+        type: "resistor",
+        footprint: "0805",
+        value: "1k",
+        x: 0,
+        y: 5
+      },
+      {
+        id: "C1",
+        type: "capacitor",
+        footprint: "0805",
+        value: "100nF",
+        x: 3,
+        y: -5
+      },
+      {
+        id: "J2",
+        type: "pinheader",
+        footprint: "pinrow2",
+        pinCount: 2,
+        x: 16,
+        y: 0
+      }
+    ],
+    nets: [
+      {
+        name: "IN",
+        pins: [
+          "J1.pin1",
+          "R1.pin1"
+        ]
+      },
+      {
+        name: "OUT",
+        pins: [
+          "R1.pin2",
+          "C1.pin1",
+          "J2.pin1"
+        ]
+      },
+      {
+        name: "GND",
+        pins: [
+          "J1.pin2",
+          "C1.pin2",
+          "J2.pin2"
+        ]
+      }
+    ]
+  };
+
+  // src/examples/catalog.js
+  var catalog = [
+    { ...{ "id": "cad-mounting-plate", "kind": "cad", "title": "Mounting plate", "description": "Boolean operations and parameterized hole spacing.", "file": "examples/cad/mounting-plate.json" }, document: mounting_plate_default },
+    { ...{ "id": "cad-bored-boss", "kind": "cad", "title": "Bored boss", "description": "A cylindrical part with a through bore.", "file": "examples/cad/bored-boss.json" }, document: bored_boss_default },
+    { ...{ "id": "cad-angle-bracket", "kind": "cad", "title": "Angle bracket", "description": "Join two overlapping solids into an L bracket.", "file": "examples/cad/angle-bracket.json" }, document: angle_bracket_default },
+    { ...{ "id": "cad-open-enclosure", "kind": "cad", "title": "Open enclosure", "description": "Cut a cavity into a solid to form a box.", "file": "examples/cad/open-enclosure.json" }, document: open_enclosure_default },
+    { ...{ "id": "cad-stepped-shaft", "kind": "cad", "title": "Stepped shaft", "description": "Combine coaxial cylinders with different diameters.", "file": "examples/cad/stepped-shaft.json" }, document: stepped_shaft_default },
+    { ...{ "id": "cad-extruded-profile", "kind": "cad", "title": "Extruded profile", "description": "Turn a closed polygon sketch into a solid.", "file": "examples/cad/extruded-profile.json" }, document: extruded_profile_default },
+    { ...{ "id": "pcb-led-indicator", "kind": "pcb", "title": "LED indicator", "description": "A header, resistor and LED connected in series.", "file": "examples/pcb/led-indicator.json" }, document: led_indicator_default },
+    { ...{ "id": "pcb-voltage-divider", "kind": "pcb", "title": "Voltage divider", "description": "Two resistors and input/output headers.", "file": "examples/pcb/voltage-divider.json" }, document: voltage_divider_default },
+    { ...{ "id": "pcb-rc-low-pass", "kind": "pcb", "title": "RC low-pass", "description": "A resistor and capacitor form a first-order filter.", "file": "examples/pcb/rc-low-pass.json" }, document: rc_low_pass_default }
+  ];
+
+  // src/examples/gallery.js
+  function installGallery(openExample) {
+    const panel = document.getElementById("exampleGallery");
+    if (!panel) return;
+    const list = document.getElementById("exampleCards"), filter = document.getElementById("exampleFilter");
+    function render() {
+      list.replaceChildren();
+      for (const entry of catalog.filter((x) => filter.value === "all" || x.kind === filter.value)) {
+        const card = document.createElement("a");
+        card.className = "example-card";
+        const link = new URL(location.href);
+        link.hash = "example=" + encodeURIComponent(entry.id);
+        card.href = link.href;
+        const title = document.createElement("strong"), type = document.createElement("small"), desc = document.createElement("span");
+        title.textContent = entry.title;
+        type.textContent = entry.kind === "cad" ? "Solid CAD" : "PCB";
+        desc.textContent = entry.description;
+        card.append(type, title, desc);
+        card.onclick = (e) => {
+          if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          try {
+            history.replaceState(null, "", card.href);
+          } catch {
+            location.hash = "example=" + entry.id;
+            return;
+          }
+          openExample(entry.id);
+          panel.open = false;
+        };
+        list.append(card);
+      }
+    }
+    function fromHash() {
+      const id = new URLSearchParams(location.hash.slice(1)).get("example");
+      if (id && catalog.some((x) => x.id === id)) {
+        openExample(id);
+        panel.open = false;
+      }
+    }
+    filter.onchange = render;
+    render();
+    window.addEventListener("hashchange", fromHash);
+    fromHash();
+  }
+
+  // src/controls/commands.js
+  var commands = {
+    "transform.move": "Move solid",
+    "transform.rotate": "Rotate solid",
+    "transform.scale": "Scale solid uniformly",
+    "view.frame": "Frame model",
+    "view.front": "Front view",
+    "view.back": "Back view",
+    "view.right": "Right view",
+    "view.left": "Left view",
+    "view.top": "Top view",
+    "view.bottom": "Bottom view",
+    "view.isometric": "Isometric view",
+    "view.projection": "Toggle perspective / orthographic",
+    "view.orbitLeft": "Orbit left",
+    "view.orbitRight": "Orbit right",
+    "view.orbitUp": "Orbit up",
+    "view.orbitDown": "Orbit down",
+    "history.undo": "Undo document edit",
+    "history.redo": "Redo document edit",
+    "command.search": "Search commands"
+  };
+  var keymaps = {
+    blender: {
+      g: "transform.move",
+      r: "transform.rotate",
+      s: "transform.scale",
+      home: "view.frame",
+      NumpadDecimal: "view.frame",
+      Numpad1: "view.front",
+      "ctrl+Numpad1": "view.back",
+      Numpad3: "view.right",
+      "ctrl+Numpad3": "view.left",
+      Numpad7: "view.top",
+      "ctrl+Numpad7": "view.bottom",
+      Numpad5: "view.projection",
+      Numpad4: "view.orbitLeft",
+      Numpad6: "view.orbitRight",
+      Numpad8: "view.orbitUp",
+      Numpad2: "view.orbitDown",
+      "ctrl+z": "history.undo",
+      "ctrl+shift+z": "history.redo",
+      F3: "command.search"
+    },
+    fusion: {
+      m: "transform.move",
+      r: "transform.rotate",
+      s: "command.search",
+      F6: "view.frame",
+      "ctrl+z": "history.undo",
+      "ctrl+shift+z": "history.redo",
+      f: "view.frame"
+    }
+  };
+  function keyName(e) {
+    let key = e.code?.startsWith("Numpad") ? e.code : e.key.length === 1 ? e.key.toLowerCase() : e.key === " " ? "space" : e.key.toLowerCase() === "home" ? "home" : e.key;
+    return (e.ctrlKey || e.metaKey ? "ctrl+" : "") + (e.altKey ? "alt+" : "") + (e.shiftKey ? "shift+" : "") + key;
+  }
+  var toolbars = {
+    blender: [
+      ["Move", "transform.move"],
+      ["Rotate", "transform.rotate"],
+      ["Scale", "transform.scale"],
+      ["Frame", "view.frame"],
+      ["Commands", "command.search"],
+      ["Undo", "history.undo"],
+      ["Redo", "history.redo"]
+    ],
+    fusion: [
+      ["Move", "transform.move"],
+      ["Rotate", "transform.rotate"],
+      ["Scale", "transform.scale"],
+      ["Fit", "view.frame"],
+      ["Search", "command.search"],
+      ["Undo", "history.undo"],
+      ["Redo", "history.redo"]
+    ]
+  };
+
+  // src/controls/workspace.js
+  function installControls({ getSnapshot, restore, getView, getMode, getPivot, isMeshOnly, read: read2, write, generate }) {
+    const $2 = (id) => document.getElementById(id);
+    if (!$2("commandBar")) return null;
+    let preset = "blender", navigation = "trackpad", bindings = { ...keymaps.blender }, toolbar = toolbars.blender;
+    let modal = null, undo = [], redo = [], lastTyping = 0, typingMode = null;
+    const tell = (text) => {
+      $2("status").textContent = text;
+    };
+    function checkpoint() {
+      const state = getSnapshot(), last = undo.at(-1);
+      if (!last || last.mode !== state.mode || last.text !== state.text) undo.push(state);
+      if (undo.length > 60) undo.shift();
+      redo = [];
+      lastTyping = 0;
+    }
+    function history2(direction) {
+      const from = direction === "undo" ? undo : redo, to = direction === "undo" ? redo : undo;
+      if (!from.length) {
+        tell("No document edits to " + direction + ".");
+        return;
+      }
+      to.push(getSnapshot());
+      restore(from.pop());
+      lastTyping = 0;
+    }
+    function syncNavigation() {
+      getView()?.setNavigation({ navigation, keymap: preset });
+      $2("pcbStage").dataset.navigation = navigation;
+    }
+    function renderToolbar() {
+      const bar = $2("commandToolbar");
+      bar.replaceChildren();
+      for (const [label, id] of toolbar) {
+        const button = document.createElement("button");
+        button.textContent = label;
+        const keys = Object.entries(bindings).filter(([, v]) => v === id).map(([k]) => k);
+        button.title = commands[id] + (keys.length ? " \xB7 " + keys.join(", ") : "");
+        button.onclick = () => execute(id);
+        bar.append(button);
+      }
+    }
+    const validToolbar = (t) => Array.isArray(t) && t.length > 0 && t.length <= 20 && t.every((row) => Array.isArray(row) && row.length === 2 && typeof row[0] === "string" && row[0].length > 0 && row[0].length <= 32 && typeof row[1] === "string" && Object.hasOwn(commands, row[1]));
+    function setPreset(next, custom, customToolbar) {
+      preset = next;
+      bindings = { ...custom || keymaps[next] || keymaps.blender };
+      toolbar = validToolbar(customToolbar) ? customToolbar : toolbars[next];
+      $2("keymapPreset").value = preset;
+      $2("keymapText").value = JSON.stringify(bindings, null, 2);
+      $2("toolbarText").value = JSON.stringify(toolbar, null, 2);
+      renderToolbar();
+      syncNavigation();
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem("geometry-controls-v1") || "null");
+      if (saved && ["blender", "fusion"].includes(saved.preset)) {
+        navigation = saved.navigation === "mouse" ? "mouse" : "trackpad";
+        const custom = saved.bindings && Object.values(saved.bindings).every((id) => id in commands) ? saved.bindings : null;
+        setPreset(saved.preset, custom, saved.toolbar);
+      }
+    } catch {
+    }
+    if (!$2("keymapText").value) setPreset("blender");
+    $2("navigationMode").value = navigation;
+    syncNavigation();
+    function persist() {
+      try {
+        localStorage.setItem("geometry-controls-v1", JSON.stringify({ preset, navigation, bindings, toolbar }));
+      } catch {
+      }
+    }
+    $2("keymapPreset").onchange = (e) => {
+      setPreset(e.target.value);
+      persist();
+    };
+    $2("navigationMode").onchange = (e) => {
+      navigation = e.target.value;
+      syncNavigation();
+      persist();
+    };
+    $2("applyKeymap").onclick = () => {
+      try {
+        const map = JSON.parse($2("keymapText").value);
+        if (!map || Array.isArray(map) || typeof map !== "object" || !Object.entries(map).every(([k, v]) => k.length < 50 && k.length > 0 && typeof v === "string" && Object.hasOwn(commands, v)))
+          throw new Error("Use key names mapped to listed command IDs.");
+        const nextToolbar = JSON.parse($2("toolbarText").value);
+        if (!validToolbar(nextToolbar)) throw new Error("Toolbar rows need a label and a valid command ID.");
+        bindings = { ...map };
+        toolbar = nextToolbar;
+        renderToolbar();
+        persist();
+        $2("keymapStatus").textContent = "Controls saved.";
+      } catch (e) {
+        $2("keymapStatus").textContent = e.message;
+      }
+    };
+    $2("resetKeymap").onclick = () => {
+      setPreset(preset);
+      persist();
+      $2("keymapStatus").textContent = "Preset restored.";
+    };
+    function closeModal() {
+      modal = null;
+      $2("transformPanel").hidden = true;
+    }
+    function openTransform(kind) {
+      if (getMode() !== "cad") {
+        tell("Open a solid CAD document first.");
+        return;
+      }
+      if (isMeshOnly()) {
+        tell("STL is a mesh preview. Open a solid document to transform CAD features.");
+        return;
+      }
+      const pivot = kind === "move" ? null : getPivot();
+      if (kind !== "move" && !pivot) {
+        tell("Generate the current solid before rotating or scaling.");
+        return;
+      }
+      try {
+        const doc = read2();
+        if (!Array.isArray(doc.features) || !doc.features.length) throw new Error();
+      } catch {
+        tell("Enter a valid CAD feature document first.");
+        return;
+      }
+      modal = { kind, axis: "x", pivot };
+      $2("transformTitle").textContent = commands["transform." + kind];
+      $2("transformValue").value = "";
+      $2("transformValue").placeholder = kind === "scale" ? "Factor, e.g. 1.5" : kind === "rotate" ? "Degrees" : "Millimetres";
+      $2("transformAxes").hidden = kind === "scale";
+      $2("transformHint").textContent = kind === "move" ? "Move along the selected world axis." : "Pivot is the model bounds center.";
+      $2("transformPanel").hidden = false;
+      updateAxes();
+      if (matchMedia("(pointer:coarse)").matches) $2("transformValue").focus();
+    }
+    function updateAxes() {
+      for (const axis of ["x", "y", "z"]) $2("axis" + axis).setAttribute("aria-pressed", modal?.axis === axis);
+    }
+    function commitTransform() {
+      if (!modal) return;
+      const raw = $2("transformValue").value.trim(), value = Number(raw);
+      if (!raw || !Number.isFinite(value) || Math.abs(value) > 1e6 || modal.kind === "scale" && value <= 0) {
+        tell("Enter a valid value. Scale must be positive.");
+        return;
+      }
+      try {
+        const doc = read2(), source = doc.output || doc.features.at(-1).id;
+        let id = "edit1", i = 1;
+        while (doc.features.some((f) => f.id === id)) id = "edit" + ++i;
+        const axis = ["x", "y", "z"].map((a) => a === modal.axis ? 1 : 0);
+        let feature;
+        if (modal.kind === "move") feature = { id, op: "translate", source, vector: axis.map((v) => v * value) };
+        if (modal.kind === "rotate") feature = { id, op: "rotate", source, angle: value, axis, origin: modal.pivot };
+        if (modal.kind === "scale") feature = { id, op: "scale", source, factor: value, origin: modal.pivot };
+        checkpoint();
+        doc.features.push(feature);
+        doc.output = id;
+        write(doc);
+        closeModal();
+        generate();
+      } catch (e) {
+        tell(e.message);
+      }
+    }
+    for (const axis of ["x", "y", "z"]) $2("axis" + axis).onclick = () => {
+      if (modal) {
+        modal.axis = axis;
+        updateAxes();
+      }
+    };
+    $2("transformApply").onclick = commitTransform;
+    $2("transformCancel").onclick = closeModal;
+    function search() {
+      $2("commandSearchPanel").hidden = false;
+      $2("commandQuery").value = "";
+      renderSearch();
+      $2("commandQuery").focus();
+    }
+    function renderSearch() {
+      const q = $2("commandQuery").value.toLowerCase();
+      const list = $2("commandResults");
+      list.replaceChildren();
+      for (const [id, label] of Object.entries(commands)) {
+        if (id === "command.search" || !(id + " " + label).toLowerCase().includes(q)) continue;
+        const b = document.createElement("button");
+        b.textContent = label;
+        const shortcut = Object.entries(bindings).find(([, v]) => v === id)?.[0];
+        if (shortcut) b.title = shortcut;
+        b.onclick = () => {
+          $2("commandSearchPanel").hidden = true;
+          execute(id);
+        };
+        list.append(b);
+      }
+    }
+    function execute(id) {
+      if (id.startsWith("transform.")) return openTransform(id.split(".")[1]);
+      if (id === "command.search") return search();
+      if (id.startsWith("history.")) return history2(id.split(".")[1]);
+      if (getMode() !== "cad") return;
+      const view2 = getView();
+      if (!view2) return;
+      const action = id.split(".")[1];
+      if (action === "frame") view2.fit(view2.mesh);
+      else if (action === "projection") view2.toggleProjection();
+      else if (action.startsWith("orbit")) {
+        const delta = { orbitLeft: [19, 0], orbitRight: [-19, 0], orbitUp: [0, -19], orbitDown: [0, 19] }[action];
+        if (delta) view2.orbit(...delta);
+      } else view2.setView(action);
+    }
+    document.querySelectorAll("[data-command]").forEach((b) => b.onclick = () => execute(b.dataset.command));
+    $2("commandQuery").oninput = renderSearch;
+    $2("closeCommandSearch").onclick = () => {
+      $2("commandSearchPanel").hidden = true;
+    };
+    $2("commandIds").textContent = Object.entries(commands).map(([id, label]) => id + "  \u2014  " + label).join("\n");
+    const editor = $2("document");
+    editor.addEventListener("beforeinput", () => {
+      const now = Date.now();
+      if (now - lastTyping > 700 || typingMode !== getMode()) checkpoint();
+      lastTyping = now;
+      typingMode = getMode();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.defaultPrevented) return;
+      const target = e.target, typing = target instanceof Element && (target.matches("input,textarea,select") || target.isContentEditable);
+      if (modal) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeModal();
+          return;
+        }
+        if (e.key === "Enter") {
+          e.preventDefault();
+          commitTransform();
+          return;
+        }
+        if (target === $2("transformValue")) return;
+        if (["x", "y", "z"].includes(e.key.toLowerCase()) && modal.kind !== "scale") {
+          e.preventDefault();
+          modal.axis = e.key.toLowerCase();
+          updateAxes();
+          return;
+        }
+        if (/^[0-9.\-]$/.test(e.key)) {
+          e.preventDefault();
+          $2("transformValue").value += e.key;
+        } else if (e.key === "Backspace") {
+          e.preventDefault();
+          $2("transformValue").value = $2("transformValue").value.slice(0, -1);
+        }
+        return;
+      }
+      if (e.key === "Escape" && !$2("commandSearchPanel").hidden) {
+        $2("commandSearchPanel").hidden = true;
+        return;
+      }
+      if (typing || e.repeat && !e.key.startsWith("Arrow")) return;
+      const id = bindings[keyName(e)];
+      if (id) {
+        e.preventDefault();
+        execute(id);
+      }
+    });
+    return { checkpoint, execute };
+  }
+
+  // src/controls/diagram.js
+  function installDiagramNavigation(stage, image) {
+    if (!stage || !image) return null;
+    let x = 0, y = 0, scale = 1;
+    const points = /* @__PURE__ */ new Map();
+    image.draggable = false;
+    stage.style.touchAction = "none";
+    function draw() {
+      image.style.transform = "translate(" + x + "px," + y + "px) scale(" + scale + ")";
+    }
+    function reset() {
+      x = y = 0;
+      scale = 1;
+      draw();
+    }
+    function zoom(factor, clientX, clientY) {
+      const r = stage.getBoundingClientRect(), ax = clientX - r.left - r.width / 2, ay = clientY - r.top - r.height / 2;
+      const next = Math.max(0.25, Math.min(20, scale * factor)), ratio = next / scale;
+      x = ax - (ax - x) * ratio;
+      y = ay - (ay - y) * ratio;
+      scale = next;
+      draw();
+    }
+    stage.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      stage.setPointerCapture(e.pointerId);
+      points.set(e.pointerId, [e.clientX, e.clientY]);
+    });
+    stage.addEventListener("pointermove", (e) => {
+      const old = points.get(e.pointerId);
+      if (!old) return;
+      const now = [e.clientX, e.clientY], other = [...points].find(([id]) => id !== e.pointerId)?.[1];
+      if (other) {
+        const before = Math.hypot(old[0] - other[0], old[1] - other[1]), after = Math.hypot(now[0] - other[0], now[1] - other[1]);
+        x += (now[0] - old[0]) / 2;
+        y += (now[1] - old[1]) / 2;
+        if (before > 3 && after > 3) zoom(after / before, (now[0] + other[0]) / 2, (now[1] + other[1]) / 2);
+      } else {
+        x += now[0] - old[0];
+        y += now[1] - old[1];
+      }
+      points.set(e.pointerId, now);
+      draw();
+    });
+    for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) stage.addEventListener(event, (e) => points.delete(e.pointerId));
+    stage.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientHeight : 1;
+      if (e.ctrlKey || stage.dataset.navigation === "mouse") zoom(Math.exp(Math.max(-2, Math.min(2, -e.deltaY * unit * 1e-3))), e.clientX, e.clientY);
+      else {
+        x -= e.deltaX * unit;
+        y -= e.deltaY * unit;
+        draw();
+      }
+    }, { passive: false });
+    let previousScale = 1;
+    stage.addEventListener("gesturestart", (e) => {
+      e.preventDefault();
+      previousScale = e.scale || 1;
+    }, { passive: false });
+    stage.addEventListener("gesturechange", (e) => {
+      e.preventDefault();
+      const next = e.scale || 1, r = stage.getBoundingClientRect();
+      zoom(next / previousScale, e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2);
+      previousScale = next;
+    }, { passive: false });
+    stage.addEventListener("gestureend", (e) => {
+      e.preventDefault();
+      previousScale = 1;
+    }, { passive: false });
+    return { reset };
+  }
 
   // src/workbench.js
   var $ = (id) => document.getElementById(id);
   var clients = { cad: new EngineClient("cad"), pcb: new EngineClient("pcb") };
-  var examples = {
-    cad: [["Mounting plate", mountingPlate], ["Bored boss", roundBoss]],
-    pcb: [["LED board", ledBoard]]
-  };
+  var examples = Object.fromEntries(["cad", "pcb"].map((kind) => [kind, catalog.filter((x) => x.kind === kind).map((x) => [x.title, x.document])]));
+  var controls = null;
+  var meshOnly = false;
+  var diagram = null;
   var mode = "cad";
   var generation = 0;
   var result = null;
@@ -554,13 +1609,14 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
     clients[mode].stop();
     mode = next;
     invalidate();
+    if ($("commandBar")) $("commandBar").hidden = mode !== "cad";
     $("cad").setAttribute("aria-pressed", mode === "cad");
     $("pcb").setAttribute("aria-pressed", mode === "pcb");
     $("openStep").hidden = mode !== "cad";
     $("cadStage").hidden = mode !== "cad";
     $("pcbStage").hidden = mode !== "pcb";
     for (const id of ["fit", "step", "stl"]) $(id).hidden = mode !== "cad";
-    for (const id of ["boardView", "schematicView", "gerber", "circuit"]) $(id).hidden = mode !== "pcb";
+    for (const id of ["boardView", "schematicView", "gerber", "circuit", "pcbFit"]) $(id).hidden = mode !== "pcb";
     $("example").replaceChildren(...examples[mode].map(([label], i) => {
       const option = document.createElement("option");
       option.value = i;
@@ -575,6 +1631,7 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
     status("Choose an example and generate it.");
   }
   function loadExample() {
+    meshOnly = false;
     $("document").value = JSON.stringify(examples[mode][Number($("example").value)][1], null, 2);
     invalidate();
   }
@@ -590,13 +1647,48 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
     if (imageUrl) URL.revokeObjectURL(imageUrl);
     imageUrl = URL.createObjectURL(new Blob([pcbView === "pcb" ? result.pcbSvg : result.schematicSvg], { type: "image/svg+xml" }));
     $("svg").src = imageUrl;
+    diagram?.reset();
     $("boardView").setAttribute("aria-pressed", pcbView === "pcb");
     $("schematicView").setAttribute("aria-pressed", pcbView === "schematic");
   }
-  $("cad").onclick = () => selectMode("cad");
-  $("pcb").onclick = () => selectMode("pcb");
-  $("example").onchange = loadExample;
-  $("document").oninput = invalidate;
+  $("cad").onclick = () => {
+    clearExampleLink();
+    controls?.checkpoint();
+    selectMode("cad");
+  };
+  $("pcb").onclick = () => {
+    clearExampleLink();
+    controls?.checkpoint();
+    selectMode("pcb");
+  };
+  $("example").onchange = () => {
+    clearExampleLink();
+    controls?.checkpoint();
+    loadExample();
+  };
+  function clearExampleLink() {
+    if (location.hash.startsWith("#example=")) {
+      const url = new URL(location.href);
+      url.hash = "";
+      try {
+        history.replaceState(null, "", url.href);
+      } catch {
+      }
+    }
+  }
+  function stopGeneration() {
+    generation++;
+    clients[mode].stop();
+    $("run").disabled = false;
+    $("cancel").disabled = true;
+  }
+  $("document").oninput = () => {
+    clearExampleLink();
+    meshOnly = false;
+    status("Document changed. Generate to update the preview.");
+    if (!$("cancel").disabled) stopGeneration();
+    invalidate();
+  };
   $("run").onclick = async () => {
     const ticket = ++generation, current = mode;
     invalidate();
@@ -643,6 +1735,7 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
     status("Generation cancelled.");
   };
   $("fit").onclick = () => view?.fit(view.mesh);
+  $("pcbFit").onclick = () => diagram?.reset();
   $("boardView").onclick = () => {
     pcbView = "pcb";
     showPcb();
@@ -683,6 +1776,7 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
       const doc = JSON.parse(await f.text());
       const next = doc.schema === "geometry-compiler.cad.v1" ? "cad" : doc.schema === "geometry-compiler.pcb.v1" ? "pcb" : null;
       if (!next) throw new Error("Unsupported document.");
+      clearExampleLink();
       selectMode(next);
       $("document").value = JSON.stringify(doc, null, 2);
       status("Document opened. Generate to evaluate it.");
@@ -713,10 +1807,12 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
     }
   };
   window.openEngineeringFile = async function(name, bytes) {
+    clearExampleLink();
     try {
       if (/\.stl$/i.test(name)) {
         const mesh = Geometry.parseSTL(bytes);
         selectMode("cad");
+        meshOnly = true;
         view?.update(mesh, null);
         view?.fit(mesh);
         result = { stl: new Blob([bytes], { type: "model/stl" }) };
@@ -738,7 +1834,7 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
         selectMode(next);
         $("document").value = JSON.stringify(doc, null, 2);
       } else throw new Error("Unsupported engineering document.");
-      status("Repository file opened. Generate to evaluate it.");
+      status("File opened. Generate to evaluate it.");
       document.getElementById("document").scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (e) {
       status(e.message);
@@ -762,6 +1858,52 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
       }
     };
   }
+  function openCatalog(id) {
+    const entry = catalog.find((x) => x.id === id);
+    if (!entry) return;
+    controls?.checkpoint();
+    selectMode(entry.kind);
+    $("example").value = String(catalog.filter((x) => x.kind === entry.kind).findIndex((x) => x.id === id));
+    loadExample();
+    $("run").click();
+  }
+  diagram = installDiagramNavigation($("pcbStage"), $("svg"));
+  controls = installControls({
+    getSnapshot: () => ({ mode, text: $("document").value }),
+    restore: (state) => {
+      clearExampleLink();
+      selectMode(state.mode);
+      $("document").value = state.text;
+      invalidate();
+      try {
+        JSON.parse(state.text);
+        $("run").click();
+      } catch {
+        status("Document restored. Fix JSON before generating.");
+      }
+    },
+    getView: () => view,
+    getMode: () => mode,
+    isMeshOnly: () => meshOnly,
+    getPivot: () => {
+      if (!result?.mesh || !view?.mesh?.vertices.length) return null;
+      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (const p of view.mesh.vertices) for (let i = 0; i < 3; i++) {
+        lo[i] = Math.min(lo[i], p[i]);
+        hi[i] = Math.max(hi[i], p[i]);
+      }
+      return lo.map((v, i) => (v + hi[i]) / 2);
+    },
+    read,
+    write: (doc) => {
+      clearExampleLink();
+      stopGeneration();
+      $("document").value = JSON.stringify(doc, null, 2);
+      invalidate();
+    },
+    generate: () => $("run").click()
+  });
+  installGallery(openCatalog);
 
   // src/portable/repository.js
   var byId = (id) => document.getElementById(id);

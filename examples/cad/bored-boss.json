@@ -1,0 +1,29 @@
+{
+  "schema": "geometry-compiler.cad.v1",
+  "parameters": {
+    "radius": 12,
+    "bore": 3,
+    "height": 18
+  },
+  "features": [
+    {
+      "id": "body",
+      "op": "cylinder",
+      "radius": "$radius",
+      "height": "$height"
+    },
+    {
+      "id": "bore",
+      "op": "cylinder",
+      "radius": "$bore",
+      "height": "$height"
+    },
+    {
+      "id": "finished",
+      "op": "subtract",
+      "a": "body",
+      "b": "bore"
+    }
+  ],
+  "output": "finished"
+}

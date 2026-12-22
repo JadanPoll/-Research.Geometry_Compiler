@@ -2,13 +2,49 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CAD &amp; PCB engines</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#172534;font:15px system-ui,sans-serif}main{max-width:1300px;margin:auto;padding:12px}header,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header strong{font-size:20px;margin-right:auto}button,a,select{font:inherit;min-height:42px;border:1px solid #b9c7d2;border-radius:8px;background:white;color:inherit;padding:8px 12px}a{text-decoration:none}button{cursor:pointer}button:disabled{opacity:.45}.primary,button[aria-pressed=true]{background:#174f77;color:white}textarea{width:100%;min-height:320px;resize:vertical;border:1px solid #b9c7d2;border-radius:8px;padding:10px;font:14px/1.45 ui-monospace,monospace}section{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px 0;padding:10px}.row{margin:7px 0}.stage{height:clamp(300px,50vh,680px);background:#eef3f8;overflow:hidden;border-radius:8px}.stage canvas,.stage img{width:100%;height:100%;display:block;object-fit:contain}.stage canvas{touch-action:none}small{color:#465c70}#status{overflow-wrap:anywhere;min-height:24px}pre{white-space:pre-wrap;overflow-wrap:anywhere} [hidden]{display:none!important}
+
+.example-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:8px 0}.example-card{display:flex;flex-direction:column;gap:4px;text-align:left;align-items:flex-start;border:1px solid #b9c7d2;border-radius:8px;padding:10px;min-height:96px}.example-card:hover{border-color:#174f77}.example-card span{font-size:13px;color:#465c70}#commandResults{max-height:280px;overflow:auto}input{font:inherit;border:1px solid #b9c7d2;border-radius:8px;padding:9px;min-height:42px;max-width:100%}details details{padding:8px} [hidden]{display:none!important}
 </style></head><body><main>
 <header><strong>CAD &amp; PCB engines</strong><a href="./index.html">Mesh workspace</a></header>
 <div class="row"><button id="cad" aria-pressed="true">Solid CAD</button><button id="pcb" aria-pressed="false">PCB design</button></div>
-<section><div class="row"><label for="example">Example</label><select id="example"></select><button id="open">Open JSON</button><button id="openStep">Import STEP</button><input id="stepFile" type="file" accept=".step,.stp" hidden><input id="file" type="file" accept=".json,application/json" hidden><button id="save">Save JSON</button></div>
+<details id="exampleGallery">
+<summary>Examples</summary>
+<div class="row"><label for="exampleFilter">Show</label><select id="exampleFilter"><option value="all">All designs</option><option value="cad">Solid CAD</option><option value="pcb">PCB</option></select></div>
+<div id="exampleCards" class="example-grid"></div>
+</details>
+<div id="commandBar">
+<div class="row" id="commandToolbar"></div>
+<details><summary>Views</summary><div class="row">
+<button data-command="view.front">Front</button><button data-command="view.right">Right</button><button data-command="view.top">Top</button><button data-command="view.back">Back</button><button data-command="view.left">Left</button><button data-command="view.bottom">Bottom</button><button data-command="view.isometric">Isometric</button><button data-command="view.projection">Perspective / Ortho</button>
+</div></details>
+</div>
+<section id="transformPanel" hidden>
+<strong id="transformTitle"></strong><div><small id="transformHint"></small></div>
+<div class="row" id="transformAxes"><button id="axisx">X</button><button id="axisy">Y</button><button id="axisz">Z</button></div>
+<div class="row"><input id="transformValue" type="text" inputmode="decimal" aria-label="Transform value"><button id="transformApply" class="primary">Apply</button><button id="transformCancel">Cancel</button></div>
+</section>
+<section id="commandSearchPanel" hidden>
+<div class="row"><input id="commandQuery" type="search" placeholder="Search commands"><button id="closeCommandSearch">Close</button></div>
+<div id="commandResults" class="example-grid"></div>
+</section>
+<details id="controlSettings"><summary>Navigation &amp; keymap</summary>
+<div class="row"><label for="keymapPreset">Controls</label><select id="keymapPreset"><option value="blender">Blender-inspired</option><option value="fusion">Fusion-inspired</option></select>
+<label for="navigationMode">Input</label><select id="navigationMode"><option value="trackpad">Touch / trackpad</option><option value="mouse">Mouse wheel</option></select></div>
+<small>One finger orbits. Two fingers pan and pinch to zoom. In trackpad mode, scrolling pans and pinch zooms. In mouse mode, the wheel zooms. Middle drag follows the selected preset, with Shift reversing its behavior.</small>
+<details><summary>Customize toolbar and keyboard</summary>
+<small>Map key names to the command IDs below. Use names such as g, ctrl+z, F3 and Numpad1.</small>
+<label for="keymapText">Keyboard bindings</label>
+<textarea id="keymapText" aria-label="Keyboard bindings JSON" spellcheck="false"></textarea>
+<label for="toolbarText">Toolbar labels and command IDs</label>
+<textarea id="toolbarText" aria-label="Toolbar configuration JSON" spellcheck="false"></textarea>
+<div class="row"><button id="applyKeymap">Save controls</button><button id="resetKeymap">Restore preset</button></div>
+<small id="keymapStatus" role="status"></small><details><summary>Command IDs</summary><pre id="commandIds"></pre></details>
+</details></details>
+
+<section><div class="row"><label for="example" hidden>Example</label><select id="example" hidden></select><button id="open">Open JSON</button><button id="openStep">Import STEP</button><input id="stepFile" type="file" accept=".step,.stp" hidden><input id="file" type="file" accept=".json,application/json" hidden><button id="save">Save JSON</button></div>
 <textarea id="document" spellcheck="false" aria-label="Engineering document"></textarea>
 <div class="row"><button id="run" class="primary">Generate</button><button id="cancel" disabled>Cancel</button></div></section>
-<section><div class="row"><button id="boardView" hidden>Board</button><button id="schematicView" hidden>Schematic</button><button id="fit" hidden>Fit</button><button id="step" disabled hidden>STEP</button><button id="stl" disabled hidden>STL</button><button id="gerber" disabled hidden>Gerbers</button><button id="circuit" disabled hidden>Circuit JSON</button></div>
+<section><div class="row"><button id="boardView" hidden>Board</button><button id="schematicView" hidden>Schematic</button><button id="pcbFit" hidden>Fit</button><button id="fit" hidden>Fit</button><button id="step" disabled hidden>STEP</button><button id="stl" disabled hidden>STL</button><button id="gerber" disabled hidden>Gerbers</button><button id="circuit" disabled hidden>Circuit JSON</button></div>
 <div class="stage" id="cadStage"><canvas id="view" aria-label="Solid CAD preview"></canvas></div>
 <div class="stage" id="pcbStage" hidden><img id="svg" alt="PCB preview"></div>
 <p id="status" role="status">Choose an example and generate it.</p><pre id="issues" hidden></pre></section>

@@ -1,0 +1,64 @@
+{
+  "schema": "geometry-compiler.pcb.v1",
+  "width": 45,
+  "height": 30,
+  "parts": [
+    {
+      "id": "J1",
+      "type": "pinheader",
+      "footprint": "pinrow2",
+      "pinCount": 2,
+      "x": -16,
+      "y": 0
+    },
+    {
+      "id": "R1",
+      "type": "resistor",
+      "footprint": "0805",
+      "value": "1k",
+      "x": 0,
+      "y": 5
+    },
+    {
+      "id": "C1",
+      "type": "capacitor",
+      "footprint": "0805",
+      "value": "100nF",
+      "x": 3,
+      "y": -5
+    },
+    {
+      "id": "J2",
+      "type": "pinheader",
+      "footprint": "pinrow2",
+      "pinCount": 2,
+      "x": 16,
+      "y": 0
+    }
+  ],
+  "nets": [
+    {
+      "name": "IN",
+      "pins": [
+        "J1.pin1",
+        "R1.pin1"
+      ]
+    },
+    {
+      "name": "OUT",
+      "pins": [
+        "R1.pin2",
+        "C1.pin1",
+        "J2.pin1"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "J1.pin2",
+        "C1.pin2",
+        "J2.pin2"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "schema": "geometry-compiler.cad.v1",
+  "parameters": {
+    "shaftRadius": 5,
+    "headRadius": 9,
+    "length": 30
+  },
+  "features": [
+    {
+      "id": "shaft",
+      "op": "cylinder",
+      "radius": "$shaftRadius",
+      "height": "$length"
+    },
+    {
+      "id": "head",
+      "op": "cylinder",
+      "radius": "$headRadius",
+      "height": 8,
+      "origin": [
+        0,
+        0,
+        25
+      ]
+    },
+    {
+      "id": "finished",
+      "op": "union",
+      "a": "shaft",
+      "b": "head"
+    }
+  ],
+  "output": "finished"
+}

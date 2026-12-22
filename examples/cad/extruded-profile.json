@@ -1,0 +1,42 @@
+{
+  "schema": "geometry-compiler.cad.v1",
+  "parameters": {
+    "thickness": 6
+  },
+  "features": [
+    {
+      "id": "profile",
+      "op": "extrude",
+      "profile": "polygon",
+      "plane": "XY",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          30,
+          0
+        ],
+        [
+          30,
+          8
+        ],
+        [
+          15,
+          8
+        ],
+        [
+          15,
+          22
+        ],
+        [
+          0,
+          22
+        ]
+      ],
+      "distance": "$thickness"
+    }
+  ],
+  "output": "profile"
+}

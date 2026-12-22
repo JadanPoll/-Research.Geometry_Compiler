@@ -1,0 +1,57 @@
+{
+  "schema": "geometry-compiler.cad.v1",
+  "parameters": {
+    "width": 50,
+    "depth": 35,
+    "height": 22,
+    "wall": 2
+  },
+  "features": [
+    {
+      "id": "outer",
+      "op": "box",
+      "width": "$width",
+      "depth": "$depth",
+      "height": "$height"
+    },
+    {
+      "id": "cavity",
+      "op": "box",
+      "origin": [
+        "$wall",
+        "$wall",
+        "$wall"
+      ],
+      "width": {
+        "sub": [
+          {
+            "sub": [
+              "$width",
+              "$wall"
+            ]
+          },
+          "$wall"
+        ]
+      },
+      "depth": {
+        "sub": [
+          {
+            "sub": [
+              "$depth",
+              "$wall"
+            ]
+          },
+          "$wall"
+        ]
+      },
+      "height": "$height"
+    },
+    {
+      "id": "shell",
+      "op": "subtract",
+      "a": "outer",
+      "b": "cavity"
+    }
+  ],
+  "output": "shell"
+}

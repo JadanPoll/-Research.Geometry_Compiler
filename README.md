@@ -10,6 +10,14 @@ No Node.js, npm, desktop or local installation is required to use the portable p
 
 For GitHub Pages, set the repository's Pages source to **Deploy from a branch**, **main**, **/(root)**. The page will then be at `https://jadanpoll.github.io/-Research.Geometry_Compiler/portable.html`. The optional build workflow also supports deployment to an already configured Pages site.
 
+## Examples and controls
+
+Expand **Examples** to open one of nine CAD and PCB designs. The gallery links to editable [JSON files](examples/README.md) and supports links such as `portable.html#example=cad-mounting-plate` on a hosted page.
+
+Use **Navigation & keymap** to choose Blender- or Fusion-inspired controls, switch between trackpad and mouse-wheel navigation, and customize toolbar labels and keyboard bindings. Two fingers pan or pinch to zoom. The command registry is in [src/controls/commands.js](src/controls/commands.js).
+
+The presets cover a subset of those applications. See [Minimum useful engineering workspace](Minimal.Serious.md) for the remaining engine and interface work.
+
 ## Open files from GitHub
 
 Expand **GitHub repository** and paste a public repository, folder or file URL. Browse directories, inspect source, preview STL, open supported CAD/PCB JSON and STEP files, or download a file. HTML can be rendered explicitly in a sandboxed frame. Repository content is read at a resolved commit. The browser does not modify repositories or run source files automatically.
@@ -57,7 +65,7 @@ Supported component kinds are resistor, capacitor, inductor, LED, diode, chip an
 | [PCB export](src/engines/pcb.js) | `await exportGerbers(circuitJson)` returns a ZIP blob |
 | [Worker client](src/engines/client.js) | `new EngineClient('cad' \| 'pcb')`; call `request(document)` or `stop()` |
 
-Examples live in [src/examples](src/examples). Workers load the engines on demand. The CAD worker retains the OpenCascade runtime; the PCB worker retains the most recently generated board for export. A worker can be stopped to cancel work and release its memory.
+Example documents live in [examples](examples), with the gallery catalog in [src/examples](src/examples). Workers load the engines on demand. The CAD worker retains the OpenCascade runtime; the PCB worker retains the most recently generated board for export. A worker can be stopped to cancel work and release its memory.
 
 ## Earlier workspace
 

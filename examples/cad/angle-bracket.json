@@ -1,0 +1,37 @@
+{
+  "schema": "geometry-compiler.cad.v1",
+  "parameters": {
+    "width": 35,
+    "depth": 25,
+    "wall": 4,
+    "height": 25
+  },
+  "features": [
+    {
+      "id": "base",
+      "op": "box",
+      "width": "$width",
+      "depth": "$depth",
+      "height": "$wall"
+    },
+    {
+      "id": "upright",
+      "op": "box",
+      "width": "$width",
+      "depth": "$wall",
+      "height": "$height",
+      "origin": [
+        0,
+        0,
+        2
+      ]
+    },
+    {
+      "id": "bracket",
+      "op": "union",
+      "a": "base",
+      "b": "upright"
+    }
+  ],
+  "output": "bracket"
+}
