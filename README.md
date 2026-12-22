@@ -1,70 +1,51 @@
 # Geometry Compiler
 
-A portable browser workspace for practicing 3D modeling and PCB design. The immediate use case is opening an STL at a maker space, inspecting and editing it with familiar controls, and taking the result back to the printer.
+A browser engineering workspace for practicing mechanical CAD and PCB design on an iPad or desktop. The solid CAD and PCB engines are reusable independently of the interface.
 
-See the [engineering engine roadmap](Engineering.Engines.md) for capabilities, candidate solvers and development priorities.
+## Start
 
-## Open the workspace
-
-Serve this directory as static files. For local development, run
+Use Node.js 22 or newer.
 
 ```sh
-python3 -m http.server 8000
+npm ci
+npm run dev
 ```
 
-Then open `http://localhost:8000`. A static HTTPS host can serve the same files to an iPad. No build step or account is required. The optional KiCanvas module needs HTTP or HTTPS. The browser needs WebGL for the 3D viewport.
+Open the address printed by Vite. On the same network, use its network address from an iPad. Open **Solid CAD / PCB engines** from the landing page.
 
-## Transfer existing modeling skills
+To produce a static site, run `npm run build` and serve `dist/` over HTTP or HTTPS. The manual **Build CAD and PCB workspace** GitHub Actions workflow produces a downloadable site artifact. Its optional publish input deploys to an already configured GitHub Pages site.
 
-The motivating experience was opening an STL at a maker space and encountering Blender after learning another modeling application in high school. The workspace helps translate familiar operations into available controls. The earlier application is unknown, so the search accepts general terms such as **resize**, **push/pull** and **frame model**.
+## Solid CAD
 
-Choose **Find action**, search for the operation and select it. The workspace reveals its controls and the corresponding Blender-style shortcut where applicable. Choose **Dimensions** to inspect the mesh bounding box in millimetres. Blender behavior can differ, especially for selection, topology and extrusion.
+The engine uses Replicad and OpenCascade WASM in a worker. Edit a feature document, choose Generate and inspect the result. Export STEP or STL. STEP import creates an editable feature document containing the imported shape.
 
-## 3D model
+Features include boxes, cylinders, spheres, polygon/rectangle/circle sketch extrusion and revolution, union, subtraction, intersection, translation, rotation, scaling, fillets and chamfers. Feature IDs reference earlier features. Dimensions are millimetres and angles are degrees. A value such as `"$width"` references a parameter. `{"sub":["$width","$inset"]}` subtracts two values. Sketch profiles support explicit geometry and parameters. A general geometric constraint solver and interactive sketch editing remain future work.
 
-- Open an ASCII or binary STL, or a saved project. STL coordinates are treated as millimetres.
-- Drag to orbit, pinch or scroll to zoom, and shift-drag to pan. Tap to select a face in Face mode.
-- Use Move, Rotate, Scale and Extrude face with a numeric amount. Rotation is in degrees, scale is a factor and movement is in millimetres.
-- Keyboard shortcuts support a small Blender-style subset. Tab switches Object/Face, G moves, R rotates, S scales and E extrudes a selected face. Type X/Y/Z and a value, then Enter. Escape cancels.
-- Export a binary STL or save the editable project as JSON. Undo and redo cover edits.
+## PCB design
 
-The editor uses polygon meshes. Imported STL triangles remain individual faces, so extrusion can affect a single triangle. It has no solid-model validity checks, mesh repair, booleans, modifiers or complete Blender compatibility. A visually correct STL still needs inspection in the slicer.
+The engine uses tscircuit to resolve components, nets, placement and local autorouting. Edit the board document to change component values, footprints, positions, rotations and connections. The workspace displays schematic and board SVGs and reports errors from Circuit JSON. Export Circuit JSON or a Gerber/Excellon ZIP after reviewing the design. Gerber export is disabled when the engine reports errors.
 
-## PCB
+Supported component kinds are resistor, capacitor, inductor, LED, diode, chip and pin header. Use tscircuit footprint names and pin names. Chip documents may supply `pinLabels`. Routing is currently automatic. Interactive copper editing and KiCad round-trip editing remain future work. Inspect all fabrication layers, drill files and component specifications before ordering.
 
-The sample board supports dragging and rotating parts, adding two-pin parts with named nets, and routing straight traces between pads on the same net. Route by tapping two pads. Moving a part moves its attached trace endpoints. Check reports disconnected nets and a limited set of pad/trace clearance and board-boundary problems.
+## Engine interfaces
 
-This is a single-layer practice model with straight, pad-to-pad traces. It has no schematic capture, arbitrary trace bends, vias, complete DRC, Gerber export or manufacturing signoff. Save the project as JSON for continued practice.
-
-## KiCad files
-
-Expand **KiCad viewer** and open local `.kicad_sch` or `.kicad_pcb` files. The bundled KiCanvas viewer is loaded on demand. Its support for particular file features and mobile browsers varies. It is read-only and does not import files into the practice editor. See [upstream notices](vendor/kicanvas/NOTICE.md).
-
-## AI review and commands
-
-Expand **AI review & commands**, prepare a review and copy it into a chat. Large meshes are summarized; attach the saved project when the full geometry matters. Paste a JSON command or array into the workspace and apply it. A command batch rolls back if an operation fails.
-
-```json
-[
-  {"op":"move","object":true,"axis":"x","value":5},
-  {"op":"rotate","object":true,"axis":"z","value":30}
-]
-```
-
-CAD operations are `move`, `rotate`, `scale` and `extrude`. Set `object:true` for the whole mesh, or `face` to a zero-based face index. Extrude takes a positive distance in `value`. PCB operations are `movePart` with `id,x,y`, `rotatePart` with `id,degrees`, `route` with `from,to,width`, `addPart` with `id,net1,net2,spacing,x,y`, and `removePart` with `id`.
-
-The same interface is available to local tooling as `window.GeometryWorkspace.review()` and `window.GeometryWorkspace.apply(commands)`. There is no background AI connection or API key. Review commands before applying them.
-
-## Files
-
-| File | Responsibility |
+| Module | Interface |
 |---|---|
-| [actions.js](actions.js) | Search familiar operation names and reveal controls |
-| [engine.js](engine.js) | Mesh operations and STL import/export |
-| [viewport.js](viewport.js) | WebGL rendering, orbit, zoom and picking |
-| [pcb.js](pcb.js) | Practice board, connectivity and clearance checks |
-| [app.js](app.js) | Controls, history, local save and AI commands |
-| [kicad-viewer.js](kicad-viewer.js) | Optional KiCanvas integration |
-| [Browser.Engine_Study.md](Browser.Engine_Study.md) | Source investigation plan and performance decisions |
+| [CAD](src/engines/cad.js) | `await evaluateCad(initializedReplicad, document)` returns mesh data, STEP and STL blobs, and statistics |
+| [PCB](src/engines/pcb.js) | `await evaluatePcb(document)` returns Circuit JSON, SVGs and reported issues |
+| [PCB export](src/engines/pcb.js) | `await exportGerbers(circuitJson)` returns a ZIP blob |
+| [Worker client](src/engines/client.js) | `new EngineClient('cad' \| 'pcb')`; call `request(document)` or `stop()` |
 
-The workspace saves to browser local storage when available. Save a project file for a portable backup. Use the Performance panel to inspect the last CPU-side mesh rebuild and draw submission times. These exclude GPU execution time.
+Examples live in [src/examples](src/examples). Workers load the engines on demand. The CAD worker retains the OpenCascade runtime; the PCB worker retains the most recently generated board for export. A worker can be stopped to cancel work and release its memory.
+
+## Earlier workspace
+
+The original [mesh workspace](index.html) remains available for STL inspection, basic mesh edits, PCB practice, KiCad viewing and AI command review. Its mesh edits and the new solid feature documents are separate representations. [KiCanvas](vendor/kicanvas/NOTICE.md) remains a read-only viewer.
+
+The project began with a maker-space STL task where prior modeling experience did not transfer immediately to Blender's controls. Future application-specific interfaces can invoke these engines and provide familiar controls.
+
+## Further reading
+
+- [Engineering engine roadmap](Engineering.Engines.md)
+- [Browser engine study](Browser.Engine_Study.md)
+- [Geometry research](Research.md)

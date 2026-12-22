@@ -69,7 +69,7 @@ class Viewport{
   let near=Math.max(.001,this.distance/10000),far=this.distance*10+1000;
   g.uniform2f(this.uni.clip,(far+near)/(far-near),-2*far*near/(far-near));
   const draw=(i,mode)=>{let b=this.buffers[i];if(!b.count)return;g.bindBuffer(g.ARRAY_BUFFER,b);this.attrs.forEach((a,j)=>{g.enableVertexAttribArray(a);g.vertexAttribPointer(a,3,g.FLOAT,false,36,j*12)});g.drawArrays(mode,0,b.count)};
-  draw(2,g.LINES);g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1,1);draw(0,g.TRIANGLES);g.polygonOffset(-1,-1);draw(3,g.TRIANGLES);g.disable(g.POLYGON_OFFSET_FILL);draw(1,g.LINES);this.drawMs=performance.now()-started;
+  draw(2,g.LINES);g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1,1);draw(0,g.TRIANGLES);g.polygonOffset(-1,-1);draw(3,g.TRIANGLES);g.disable(g.POLYGON_OFFSET_FILL);if(this.showEdges!==false)draw(1,g.LINES);this.drawMs=performance.now()-started;
  }
 }
 root.Viewport=Viewport;

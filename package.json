@@ -1,0 +1,26 @@
+{
+  "name": "geometry-compiler",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "@tscircuit/core": "0.0.2551",
+    "buffer": "6.0.3",
+    "circuit-json-to-gerber": "0.0.132",
+    "circuit-to-svg": "0.0.481",
+    "fflate": "0.8.4",
+    "process": "0.11.10",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "replicad": "1.2.2",
+    "replicad-opencascadejs": "1.2.1"
+  },
+  "devDependencies": {
+    "vite": "7.1.7"
+  }
+}

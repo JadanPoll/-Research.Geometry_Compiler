@@ -11,7 +11,7 @@ Prioritize capabilities that support frequent practice and hackathon projects. R
 | Manufacturing | Import and inspect meshes, slice a part, preview layers and toolpaths, export printer-specific G-code | [Kiri:Moto](https://github.com/GridSpace/grid-apps); investigate CNC and laser workflows after printing |
 | Animation and game programming | Scene objects, transforms, keyframes, interpolation, timelines, shaders, particles, input and a game loop | [Babylon.js](https://github.com/BabylonJS/Babylon.js), [PlayCanvas](https://github.com/playcanvas/engine), [three.js](https://threejs.org/) |
 
-The current mesh editor and PCB practice board are starting points. They do not yet provide a parametric solid kernel or a fabrication-ready PCB workflow. The KiCanvas integration is read-only.
+The [solid and PCB engines](src/engines) now integrate Replicad/OpenCascade and tscircuit. The earlier mesh editor and PCB practice board remain available. The KiCanvas integration is read-only. Interactive sketch constraints, manual copper editing and full KiCad round trips remain open.
 
 ## Animation and games
 
