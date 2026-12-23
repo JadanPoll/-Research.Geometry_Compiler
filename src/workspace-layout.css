@@ -123,3 +123,45 @@ body.geometry-app > main {display:none!important}
 #geometryShell .browser-folder {background:transparent;border:0;border-radius:0;padding:2px 4px 2px 12px;margin:0}
 #geometryShell .browser-folder summary {cursor:pointer;font-weight:500;padding:3px 0}
 #geometryShell .browser-folder > .tree-row,#geometryShell .browser-folder > small {margin-left:16px}
+
+/* Precision tools shared by the CAD workspaces. */
+#geometryShell .precision-overlay {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#geometryShell .precision-bar {position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:3px;max-width:95%;overflow:auto;z-index:4;background:var(--panel);border:1px solid var(--line);padding:3px;border-radius:4px}
+#geometryShell .precision-bar button,#geometryShell .precision-dialog button,#geometryShell .precision-sketch button {border:1px solid var(--line)}
+#geometryShell .precision-dialog {position:absolute;right:10px;top:105px;z-index:6;display:flex;flex-direction:column;gap:7px;background:var(--panel);border:1px solid var(--line);padding:10px;width:190px;box-shadow:0 3px 14px #0004}
+#geometryShell .precision-dialog input,#geometryShell .precision-dialog select,#geometryShell .precision-sketch input {background:var(--header);border:1px solid var(--line);width:100%;padding:5px}
+#geometryShell .precision-row {display:flex;gap:4px;align-items:center}
+#geometryShell .precision-dialog small {white-space:normal}
+#geometryShell .precision-handle {position:absolute;z-index:5;transform:translate(-50%,-50%);border:2px solid #fff;background:#267bb5;color:#fff;border-radius:50%;width:32px;height:32px;touch-action:none;cursor:ns-resize}
+#geometryShell .precision-sketch {position:absolute;inset:0;z-index:7;background:#f1f4f7;color:#26313b;--panel:#f5f6f7;--header:#e4e7eb;--line:#bac2ca;--accent:#2479ad;touch-action:none}
+#geometryShell .precision-sketch canvas {touch-action:none}
+#geometryShell .precision-sketch-tools,#geometryShell .precision-sketch .precision-row {position:absolute;left:8px;right:8px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);padding:5px}
+#geometryShell .precision-sketch-tools {top:8px}
+#geometryShell .precision-sketch .precision-row {bottom:8px}
+#geometryShell .precision-sketch label {display:flex;gap:4px;align-items:center}
+#geometryShell .precision-sketch input {width:65px}
+#geometryShell .kicad {color-scheme:light}
+#geometryShell.kicad {--bg:#c6c9cd;--panel:#f0f1f2;--header:#dfe2e5;--line:#aab0b6;--text:#26313b;--muted:#59636c;--accent:#3979b6}
+#geometryShell.kicad .workspace-tabs {background:var(--header);min-height:39px}
+#geometryShell.kicad .workspace-body {grid-template-columns:220px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 100px}
+#geometryShell.kicad .side {grid-column:1;grid-row:1}
+#geometryShell.kicad .viewport-area {grid-column:2;grid-row:1}
+#geometryShell.kicad .timeline {grid-column:1/-1}
+#geometryShell.kicad .outliner {flex:0 0 45%}
+#geometryShell.kicad .outliner summary {cursor:pointer;padding:5px 8px;font-weight:600}
+#geometryShell .kicad-row {display:flex;align-items:center;gap:5px;width:100%;text-align:left}
+#geometryShell .kicad-row.selected {background:var(--accent);color:#fff}
+#geometryShell .kicad-checks {padding:5px 9px}
+#geometryShell.kicad .toolrail {left:auto;right:5px}
+#geometryShell.kicad .view-label {display:none}
+#geometryShell.kicad .canvas-area #pcbStage {background:#c6c9cd}
+#geometryShell.kicad .prop-content button {border:1px solid var(--line);margin:4px 2px}
+@media(max-width:760px){
+ #geometryShell.kicad .workspace-body {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 90px}
+ #geometryShell.kicad .viewport-area {grid-column:1;grid-row:1}
+ #geometryShell.kicad .side {display:none;position:absolute;left:0;top:80px;bottom:115px;width:205px;z-index:7;border:1px solid var(--line)}
+ #geometryShell.kicad .side.mobile-open {display:flex}
+ #geometryShell.kicad .timeline {grid-column:1;grid-row:2}
+ #geometryShell .precision-dialog {top:55px}
+}
+#geometryShell .precision-sketch .precision-row {max-height:40%;overflow:auto}

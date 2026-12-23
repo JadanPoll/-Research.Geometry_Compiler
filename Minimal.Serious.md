@@ -10,12 +10,16 @@ The goal is to open a design, make a meaningful change, inspect it, and carry it
 - Solid move, rotate and uniform scale append editable features. Rotation and scale use the generated model's bounding-box center. Document edits support undo and redo through the command layer.
 - Standard 3D views and perspective/orthographic projection are available under Views.
 
+## Current interaction tools
+
+Fusion supports interactive XY profiles and extrusion previews. Blender supports vertex, edge and face selection, box selection, modal transforms, extrusion, inset and limited bevel on a mesh copy. The KiCad-style workspace supports component placement and net editing.
+
 ## Remaining priorities
 
 | Priority | Capability | Why it matters |
 |---|---|---|
-| 1 | Interactive sketching and dimensions | Draw profiles, constrain them, and edit dimensions without editing JSON. Begin with lines, circles, rectangles and coincident/horizontal/vertical constraints. |
-| 1 | Geometry selection and direct editing | Select faces and edges, then extrude, fillet or chamfer the selection. Current solid transforms affect the entire output. |
+| 1 | Interactive sketching and dimensions | Extend the current XY sketch tools with geometric constraints and sketches on selected faces. |
+| 1 | Geometry selection and direct editing | Extend direct mesh editing with more topology operations and selected-edge solid fillets or chamfers. |
 | 1 | PCB editing and verification | Move parts, route and edit copper, manage layers and inspect electrical and design-rule violations. Current generation relies on automatic routing. |
 | 1 | Interoperability | Preserve editable design intent where possible. STEP and STL export geometry, while KiCad import/export needs a real editable board and schematic path. |
 | 2 | Expanded UI adapters | Extend the existing Blender and Fusion layouts with richer selection modes, modal previews and contextual toolbars. |

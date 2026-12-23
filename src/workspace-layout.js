@@ -37,7 +37,7 @@ function start(){
  const shell=document.createElement('div');shell.id='geometryShell';shell.className='blender';
  shell.innerHTML=`
  <div class="appbar bar line"><span id="appMark"></span><div class="menubar bar" id="menus"></div><span class="grow"></span>
- <div class="workspace-switch"><button data-layout="blender">Blender</button><button data-layout="fusion">Fusion</button></div></div>
+ <div class="workspace-switch"><button data-layout="blender">Blender</button><button data-layout="fusion">Fusion</button><button data-layout="kicad">KiCad</button></div></div>
  <div class="workspace-tabs bar line" id="tabs"></div>
  <div class="workspace-body">
  <div class="viewport-area">
@@ -105,6 +105,7 @@ function start(){
  }
  function number(s,positive=false){const n=Number(s);if(s===''||!Number.isFinite(n)||Math.abs(n)>1e6||(positive&&n<=0))throw Error('Enter a valid dimension.');return n;}
  function meshDialog(op){
+  if(window.GeometryPrecision)return window.GeometryPrecision.transform(op,editing);
   const faceOnly=editing;
   if(faceOnly&&state().selectedFace===null){hint('Select a face first.');return;}
   const fields=op==='extrude'?[['Distance',5]]:op==='scale'?[['Factor',1.2]]:[['Axis','x','select',['x','y','z']],['Value',op==='rotate'?45:5]];
@@ -145,7 +146,7 @@ function start(){
   });
  }
  function convertMesh(){
-  showDialog('Edit a mesh copy',[],()=>{api.beginMeshEdit();editing=true;sub=layout==='blender'?'modeling':'mesh';api.faceSelection=true;selected=true;render();});
+  showDialog('Edit a mesh copy',[],()=>{api.beginMeshEdit();editing=true;sub=layout==='blender'?'modeling':'mesh';api.faceSelection=!window.GeometryPrecision;selected=true;window.GeometryPrecision?.enter();render();});
   hint('Mesh editing changes an STL copy. The solid feature document remains available.');
  }
  function act(action){
@@ -153,8 +154,8 @@ function start(){
   if(action.startsWith('view.')){api.selectView(action.slice(5));return;}
   if(action.startsWith('transform.')){command(action);return;}
   if(action==='select'){tool='select';api.view().dragMode='select';api.view().setSelected(selected=true);render();return;}
-  if(action==='edit'){if(editing){editing=false;api.endMeshEdit();sub='layout';render();}else convertMesh();return;}
-  if(action==='extrude'){if(editing)meshDialog('extrude');else if(pendingSketch)addFeature('extrude',pendingSketch);else hint('Create and finish a sketch first.');return;}
+  if(action==='edit'){if(editing){window.GeometryPrecision?.exit();editing=false;api.endMeshEdit();sub='layout';render();}else convertMesh();return;}
+  if(action==='extrude'){if(editing)meshDialog('extrude');else if(pendingSketch){if(window.GeometryPrecision)window.GeometryPrecision.extrude(pendingSketch);else addFeature('extrude',pendingSketch);}else hint('Create and finish a sketch first.');return;}
   if(action==='sketch'){startSketch('rectangle');return;}
   if(['box','cylinder','fillet','chamfer'].includes(action)){try{addFeature(action);}catch(e){hint(e.message);}return;}
   if(action==='document'||action==='examples'||action==='files'||action==='settings'){drawerOpen(action);return;}
@@ -168,6 +169,7 @@ function start(){
   if(action==='cad'||action==='pcb'){$(action).click();editing=false;api.faceSelection=false;render();return;}
  }
  function mkMenu(){
+  if(layout==='kicad')return window.GeometryKiCad?.menus();
   const menus=$('menus');menus.replaceChildren();
   if(layout==='blender'){
    menus.append(menu('File',[['New cube',()=>act('new')],['Open',()=>act('open')],['Examples',()=>act('examples')],['Save document',()=>exportFile('save')],['Generate',()=>act('generate')],['Export STL',()=>exportFile('stl')],['Export STEP',()=>exportFile('step')],['Generate',()=>act('generate')]]),
@@ -181,14 +183,15 @@ function start(){
   }
  }
  function tools(){
-  const tabs=$('tabs'),head=$('viewHeader'),rail=$('rail');tabs.replaceChildren();head.replaceChildren();rail.replaceChildren();
+  if(layout==='kicad')return window.GeometryKiCad?.tools();
+  const tabs=$('tabs'),head=$('viewHeader'),rail=$('rail');head.hidden=false;tabs.replaceChildren();head.replaceChildren();rail.replaceChildren();
   const tab=(label,key,fn)=>{const b=button(label,fn);b.setAttribute('aria-pressed',sub===key);tabs.append(b);};
   if(layout==='blender'){
-   tabs.append();tab('Layout','layout',()=>{sub='layout';editing=false;api.endMeshEdit();api.faceSelection=false;render();});
+   tabs.append();tab('Layout','layout',()=>{sub='layout';editing=false;window.GeometryPrecision?.exit();api.endMeshEdit();api.faceSelection=false;render();});
    tab('Modeling','modeling',()=>{if(!editing)convertMesh();});
    tab('Scripting','scripting',()=>drawerOpen('document'));
    tabs.append(document.createTextNode('  '),button('Examples',()=>drawerOpen('examples')));
-   head.append(menu(editing?'Edit Mode ▾':'Object Mode ▾',[['Object Mode',()=>{editing=false;api.endMeshEdit();api.faceSelection=false;render();}],['Edit Mesh Copy',convertMesh]]),
+   head.append(menu(editing?'Edit Mode ▾':'Object Mode ▾',[['Object Mode',()=>{editing=false;window.GeometryPrecision?.exit();api.endMeshEdit();api.faceSelection=false;render();}],['Edit Mesh Copy',convertMesh]]),
     menu('View ▾',[['Frame All',()=>act('view.frame')],['Front',()=>act('view.front')],['Top',()=>act('view.top')],['Right',()=>act('view.right')],['Perspective / Ortho',()=>act('view.projection')]]),
     menu('Select ▾',[['Select object',()=>{selected=true;api.view().setSelected(true);render();}],['Deselect',()=>{selected=false;api.view().setSelected(false);render();}]]),
     menu('Add ▾',[['Box',()=>act('box')],['Cylinder',()=>act('cylinder')]]),
@@ -230,6 +233,7 @@ function start(){
  }
  function panelHead(parent,label,ic){const h=document.createElement('div');h.className='panel-head';h.innerHTML=icon(ic);h.append(document.createTextNode(label));parent.append(h);}
  function panelsRender(){
+  if(layout==='kicad')return window.GeometryKiCad?.panels();
   const out=$('outliner'),prop=$('properties'),s=state(),doc=s.document,features=doc?.features||[];
   out.replaceChildren();prop.replaceChildren();panelHead(out,layout==='blender'?'Outliner':'Browser','folder');
   const name=s.mode==='pcb'?'Board':doc?.output||'Solid';
@@ -316,6 +320,7 @@ function start(){
   if(!editable.length)body.append(button('Edit document',()=>drawerOpen('document')));
  }
  function startSketch(kind){
+  if(window.GeometryPrecision)return window.GeometryPrecision.sketch(kind);
   if(state().mode!=='cad'){hint('Switch to CAD first.');return;}
   if(sketch)return;
   if(layout!=='fusion')switchLayout('fusion');
@@ -380,7 +385,7 @@ function start(){
  const ns='http://www.w3.org/2000/svg';
  function svgEl(tag,attrs){const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e;}
  function drawGizmo(){
-  const host=$('gizmo'),v=api.view();if(!v||state().mode!=='cad'){host.hidden=true;return;}host.hidden=false;
+  const host=$('gizmo'),v=api.view();if(layout==='kicad'||!v||state().mode!=='cad'){host.hidden=true;return;}host.hidden=false;
   const {right,up,forward}=v.camera(),toward=forward.map(x=>-x);
   const svg=svgEl('svg',{viewBox:'0 0 100 90','aria-label':'View orientation'});
   if(layout==='blender'){
@@ -438,6 +443,7 @@ function start(){
  const navCanvas=$('canvasArea');
  for(const event of ['pointermove','pointerup','wheel','gesturechange'])navCanvas.addEventListener(event,()=>{if(!gizmoDrag)drawGizmo();},{passive:true});
  function timeline(){
+  if(layout==='kicad')return window.GeometryKiCad?.timeline();
   const t=$('timeline');t.replaceChildren();const h=document.createElement('div');h.className='panel-head';
   h.innerHTML=icon('timeline');h.append(document.createTextNode(layout==='blender'?'Timeline':'Design History'));t.append(h);
   if(layout==='fusion'){
@@ -445,7 +451,7 @@ function start(){
    for(const f of state().document?.features||[]){
     const b=button(f.id,()=>{selectedFeature=f.id;renderPanels();timeline();},f.op==='extrude'?'extrude':f.op==='box'?'box':f.op==='cylinder'?'cylinder':'file');
     b.title=f.op+' · Double-click to edit';b.setAttribute('aria-pressed',selectedFeature===f.id);
-    b.ondblclick=()=>{selectedFeature=f.id;propertyTab='features';renderPanels();hint('Edit feature values in Parameters.');};items.append(b);
+    b.ondblclick=()=>{selectedFeature=f.id;propertyTab='features';renderPanels();if(f.op==='extrude'&&window.GeometryPrecision)window.GeometryPrecision.editSketch(f.id);else hint('Edit feature values in Parameters.');};items.append(b);
    }
    t.append(items);return;
   }
@@ -478,8 +484,13 @@ function start(){
   raf=requestAnimationFrame(tick);
  }
  function renderPanels(){panelsRender();}
+ window.GeometryLayout={
+  get layout(){return layout;},get editing(){return editing;},render,hint,act,switchLayout,menu,button,ib,icon,showDialog,drawerOpen,
+  clearSketch:()=>{pendingSketch=null;},
+  completeSketch:shape=>{pendingSketch=shape;sub='solid';render();hint('Sketch ready. Choose Extrude.');}
+ };
  function render(){
-  shell.className=layout;document.querySelectorAll('#geometryShell [data-layout]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.layout===layout));
+  mkMenu();shell.className=layout;document.querySelectorAll('#geometryShell [data-layout]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.layout===layout));
   $('appMark').innerHTML=layout==='blender'?
    '<svg viewBox="0 0 36 28" width="27" height="23"><path fill="#ef832b" d="M15 3l7 5 6-2 4 3-5 2c8 4 7 11 0 15-7 4-18 1-20-5l-6 1 5-5H1l5-5h9L8 5l3-3 9 6z"/><ellipse cx="20" cy="18" rx="8" ry="5.5" fill="#eee"/><ellipse cx="20" cy="18" rx="5.5" ry="3.8" fill="#477eb4"/></svg>':
    '<svg viewBox="0 0 28 28" width="23" height="23"><path fill="#e88724" d="M4 3h20v6H11v5h10v6H11v6H4z"/></svg>';
@@ -490,14 +501,17 @@ function start(){
   }
   tools();renderPanels();drawGizmo();timeline();
   $('viewLabel').textContent=layout==='blender'&&state().mode==='cad'?'User Perspective\n'+(state().document?.output||'Solid'):'';
-  hint(layout==='blender'?'Blender workspace · Select a model or use the toolbar':'Fusion workspace · Design');
+  hint(layout==='blender'?'Blender workspace · Select a model or use the toolbar':layout==='kicad'?'KiCad workspace · Select a component or net':'Fusion workspace · Design');
  }
  function switchLayout(next){
   if(next===layout)return;
+  window.GeometryPrecision?.cancel();
+  if(next==='kicad'&&state().mode!=='pcb')api.switchMode('pcb');
+  if(next!=='kicad'&&state().mode==='pcb')api.switchMode('cad');
   playing=false;cancelAnimationFrame(raf);layout=next;sub=next==='blender'?'layout':'solid';propertyTab=next==='blender'?'transform':'features';editing=false;api.faceSelection=false;
   tool='select';api.view()?.setAppearance(next);if(api.view())api.view().dragMode='select';
   if(sketch)finishSketch(false);
-  const preset=$('keymapPreset');preset.value=next;preset.dispatchEvent(new Event('change'));
+  const preset=$('keymapPreset');preset.value=next==='kicad'?'fusion':next;preset.dispatchEvent(new Event('change'));
   try{localStorage.setItem('geometry-layout',next);}catch{}
   render();
  }
@@ -521,10 +535,23 @@ function start(){
    e.preventDefault();e.stopImmediatePropagation();act(e.shiftKey?'redo':'undo');
   }
  },true);
+ const practice=document.createElement('details');practice.open=true;
+ const practiceTitle=document.createElement('summary');practiceTitle.textContent='Practice · Angle bracket';practice.append(practiceTitle);
+ const steps=document.createElement('ol');
+ for(const text of ['Open Angle bracket for a reference, then switch to Fusion and start a sketch.',
+  'Choose Line. Draw a closed L profile, or enter each segment length and angle in Dimensions.',
+  'Finish Sketch, then Extrude. Enter a distance and apply.',
+  'Double-click the extrusion in Design History to revise its profile.',
+  'Switch to Blender, enter Edit Mesh Copy, and select vertices, edges or faces. Try an inset or extrusion.']){
+  const li=document.createElement('li');li.textContent=text;steps.append(li);
+ }
+ const openPractice=button('Open angle bracket',()=>{api.openExample('cad-angle-bracket');drawer.hidden=true;},'box');
+ practice.append(steps,openPractice);$('exampleGallery')?.append(practice);
  let saved='blender';try{saved=localStorage.getItem('geometry-layout')||'blender';}catch{}
- layout=saved==='fusion'?'fusion':'blender';api.view()?.setAppearance(layout);if(api.view())api.view().dragMode='select';
- if(!state().mesh&&!location.hash.startsWith('#example='))api.newCube();
- const preset=$('keymapPreset');preset.value=layout;preset.dispatchEvent(new Event('change'));
+ layout=['fusion','kicad'].includes(saved)?saved:'blender';api.view()?.setAppearance(layout);if(api.view())api.view().dragMode='select';
+ if(layout==='kicad'&&state().mode!=='pcb')api.switchMode('pcb');
+ else if(!state().mesh&&!location.hash.startsWith('#example='))api.newCube();
+ const preset=$('keymapPreset');preset.value=layout==='kicad'?'fusion':layout;preset.dispatchEvent(new Event('change'));
  render();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();

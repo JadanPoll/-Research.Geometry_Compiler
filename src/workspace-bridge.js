@@ -20,6 +20,9 @@ export function installWorkspaceBridge(api) {
     execute: id => api.execute(id),
     openExample: id => { resetEdit(); api.openExample(id); notify(); },
     generate: () => { resetEdit(); api.generate(); notify(); },
+    switchMode: next => { resetEdit(); api.switchMode(next); notify(); },
+    replaceMesh: (mesh, remember = true) => setMesh(mesh, remember),
+    previewMesh: mesh => { if (mesh) api.view()?.update(mesh, null); },
     setDocument: doc => { resetEdit(); api.setDocument(doc); notify(); },
     newCube: () => {
       resetEdit();

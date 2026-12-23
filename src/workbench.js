@@ -219,6 +219,7 @@ controls = installControls({
 });
 installGallery(openCatalog);
 
+const savedDocuments = {};
 installWorkspaceBridge({
   mode: () => mode, view: () => view, result: () => result,
   document: () => { try { return read(); } catch { return null; } },
@@ -226,8 +227,17 @@ installWorkspaceBridge({
   openExample: openCatalog,
   generate: () => $('run').click(),
   setDocument: doc => {
-    controls?.checkpoint(); clearExampleLink(); selectMode('cad'); $('document').value = JSON.stringify(doc, null, 2);
+    controls?.checkpoint(); clearExampleLink();
+    const next = doc?.schema === 'geometry-compiler.pcb.v1' ? 'pcb' : 'cad';
+    selectMode(next); $('document').value = JSON.stringify(doc, null, 2);
     status('Design ready. Generate to evaluate it.');
+  },
+  switchMode: next => {
+    if (mode === next) return;
+    try { savedDocuments[mode] = read(); } catch {}
+    selectMode(next);
+    if (savedDocuments[next]) $('document').value = JSON.stringify(savedDocuments[next], null, 2);
+    $('run').click();
   },
   showPreview: mesh => { view?.update(mesh, null); view?.fit(mesh); result = { mesh:{}, previewOnly:true }; },
   showMesh: mesh => {

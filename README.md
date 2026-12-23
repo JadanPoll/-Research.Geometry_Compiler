@@ -54,7 +54,7 @@ Commit the updated `portable.html` and `portable/runtime/` alongside source chan
 
 The engine uses Replicad and OpenCascade WASM in a worker. Edit a feature document, choose Generate and inspect the result. Export STEP or STL. STEP import creates an editable feature document containing the imported shape.
 
-Features include boxes, cylinders, spheres, polygon/rectangle/circle sketch extrusion and revolution, union, subtraction, intersection, translation, rotation, scaling, fillets and chamfers. Feature IDs reference earlier features. Dimensions are millimetres and angles are degrees. A value such as `"$width"` references a parameter. `{"sub":["$width","$inset"]}` subtracts two values. Sketch profiles support explicit geometry and parameters. A general geometric constraint solver and interactive sketch editing remain future work.
+Features include boxes, cylinders, spheres, polygon/rectangle/circle sketch extrusion and revolution, union, subtraction, intersection, translation, rotation, scaling, fillets and chamfers. Feature IDs reference earlier features. Dimensions are millimetres and angles are degrees. A value such as `"$width"` references a parameter. `{"sub":["$width","$inset"]}` subtracts two values. Sketch profiles support explicit geometry and parameters. Interactive XY sketches support rectangles, circles, closed line profiles, dimensions, snapping and extrusion. A general geometric constraint solver remains future work.
 
 ## PCB design
 
@@ -78,6 +78,10 @@ Example documents live in [examples](examples), with the gallery catalog in [src
 The original [mesh workspace](index.html) remains available for STL inspection, basic mesh edits, PCB practice, KiCad viewing and AI command review. Its mesh edits and the new solid feature documents are separate representations. [KiCanvas](vendor/kicanvas/NOTICE.md) remains a read-only viewer.
 
 The project began with a maker-space STL task where prior modeling experience did not transfer immediately to Blender's controls. Future application-specific interfaces can invoke these engines and provide familiar controls.
+
+## Workspace controls
+
+See [Blender, Fusion and KiCad workspaces](Workspace.Layouts.md) for selection, shortcuts, sketch editing and the bracket exercise. The KiCad-style workspace supports component and net editing. Routing remains automatic.
 
 ## Further reading
 

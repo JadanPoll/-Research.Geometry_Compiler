@@ -19,4 +19,6 @@ const css = await readFile('src/workspace-layout.css', 'utf8');
 const layout = await readFile('src/workspace-layout.js', 'utf8');
 shell = shell.replace('<!-- WORKSPACE_STYLE -->', () => '<style>\n' + css + '\n</style>');
 shell = shell.replace('<!-- WORKSPACE_LAYOUT -->', () => '<script>\n' + layout.replace(/<\/script/gi, '<\\/script') + '\n</script>');
+const interactions = await Promise.all(['src/mesh-operations.js','src/precision-tools.js','src/kicad-workspace.js'].map(p=>readFile(p,'utf8')));
+shell = shell.replace('<!-- WORKSPACE_INTERACTIONS -->', () => interactions.map(js=>'<script>\n'+js.replace(/<\/script/gi,'<\\/script')+'\n</script>').join('\n'));
 await writeFile('portable.html', shell);
