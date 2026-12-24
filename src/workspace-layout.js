@@ -65,7 +65,7 @@ function start(){
  const project=document.createElement('details');project.className='project-pack';project.open=true;
  project.innerHTML='<summary>Project pack · LED indicator enclosure</summary><p>One small design, two engineering artifacts, and a path from board layout to a physical enclosure.</p><div class="project-pack-facts"><span>PCB: 40 × 25 mm</span><span>Enclosure cavity: 46 × 31 mm</span><span>Nominal side clearance: 3 mm</span></div><p class="machine-note">Geometry relationship is an example estimate; component height, mounting, lid, tolerances, and print fit are not validated.</p><div class="project-pack-actions"></div>';
  const projectActions=project.querySelector('.project-pack-actions');
- projectActions.append(machineButton('Open PCB in KiCad',()=>{api.openExample('pcb-led-indicator');drawer.hidden=true;}),machineButton('Open enclosure in Fusion',()=>{api.openExample('cad-open-enclosure');switchLayout('fusion');drawer.hidden=true;}),machineButton('Open enclosure in Blender',()=>{api.openExample('cad-open-enclosure');switchLayout('blender');drawer.hidden=true;}));
+ projectActions.append(machineButton('Open PCB in KiCad',()=>{api.openExample('pcb-led-indicator');switchLayout('kicad');drawer.hidden=true;}),machineButton('Open enclosure in Fusion',()=>{api.openExample('cad-open-enclosure');switchLayout('fusion');drawer.hidden=true;}),machineButton('Open enclosure in Blender',()=>{api.openExample('cad-open-enclosure');switchLayout('blender');drawer.hidden=true;}));
  $('exampleGallery')?.append(project);
  const floating=document.createElement('div');floating.className='floating-tools';$('canvasArea').append(floating);
  floating.append($('transformPanel'),$('commandSearchPanel'));
@@ -80,23 +80,29 @@ function start(){
   $('drawerTitle').textContent={examples:'Examples',files:'GitHub repository',document:'Design document',settings:'Preferences',machine:'Shop floor'}[name]||'Workspace';
   drawer.hidden=false;closeMenu();
  }
- const versionButton=$('appVersion');versionButton.textContent='v'+APP_VERSION;const versionHome=shell.querySelector('.workspace-switch');versionHome?.append(versionButton);
- const versionParts=s=>String(s||'0').split('.').map(x=>Number.parseInt(x,10)||0);
- const compareVersions=(a,b)=>{const x=versionParts(a),y=versionParts(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)>(y[i]||0)?1:-1;}return 0;};
- versionButton.onclick=()=>{if(versionButton.dataset.state==='stale')window.open('https://htmlpreview.github.io/?https://github.com/JadanPoll/-Research.Geometry_Compiler/blob/main/portable.html','_blank','noopener,noreferrer');};
+ const versionButton=$('appVersion'),versionHome=shell.querySelector('.workspace-switch');
+ const buildCommit=(location.pathname.match(/\/([a-f0-9]{40})\/portable\.html$/i)||[])[1]||'';
+ const pinnedPage=sha=>'https://raw.githack.com/JadanPoll/-Research.Geometry_Compiler/'+sha+'/portable.html';
+ versionButton.textContent='v'+APP_VERSION+(buildCommit?' · '+buildCommit.slice(0,7):'');
+ versionButton.title='Geometry Compiler v'+APP_VERSION+(buildCommit?' · build '+buildCommit.slice(0,7):' · build commit not pinned');
+ versionHome?.append(versionButton);
+ versionButton.onclick=()=>{const latest=versionButton.dataset.latestCommit;if(latest)location.replace(pinnedPage(latest));};
  async function checkAppVersion(){
   try{
-   const response=await fetch('https://raw.githubusercontent.com/JadanPoll/-Research.Geometry_Compiler/main/package.json?fresh='+Date.now(),{cache:'no-store'});
-   if(!response.ok)throw Error('version manifest unavailable');
-   const latest=(await response.json()).version;
-   if(typeof latest!=='string'||!/^[0-9]+(?:\.[0-9]+)*$/.test(latest))throw Error('invalid version manifest');
-   const stale=compareVersions(latest,APP_VERSION)>0;
-   versionButton.dataset.state=stale?'stale':'current';
-   versionButton.textContent=stale?'Update · v'+latest:'v'+APP_VERSION;
-   versionButton.title=stale?'This page is v'+APP_VERSION+'. Open the latest GitHub-hosted portable page in a new tab.':'Geometry Compiler v'+APP_VERSION+' · current';
+   const response=await fetch('https://api.github.com/repos/JadanPoll/-Research.Geometry_Compiler/commits/main?fresh='+Date.now(),{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
+   if(!response.ok)throw Error('latest commit unavailable');
+   const latest=(await response.json()).sha;
+   if(typeof latest!=='string'||!/^[a-f0-9]{40}$/i.test(latest))throw Error('invalid latest commit');
+   versionButton.dataset.latestCommit=latest;
+   const current=buildCommit.toLowerCase()===latest.toLowerCase();
+   versionButton.dataset.state=current?'current':'stale';
+   versionButton.title='Geometry Compiler v'+APP_VERSION+' · build '+(buildCommit?buildCommit.slice(0,7):'unpinned')+' · latest '+latest.slice(0,7);
    versionButton.setAttribute('aria-label',versionButton.title);
+   const remotePreview=/^(raw\.githack\.com|htmlpreview\.github\.io|[a-z0-9-]+\.github\.io)$/i.test(location.hostname);
+   if(!current&&remotePreview)location.replace(pinnedPage(latest));
   }catch{
-   versionButton.dataset.state='unknown';versionButton.title='Could not check for a newer version. Current page: v'+APP_VERSION;
+   versionButton.dataset.state='unknown';
+   versionButton.title='Could not check GitHub for the latest commit. Current build: v'+APP_VERSION+(buildCommit?' · '+buildCommit.slice(0,7):'');
    versionButton.setAttribute('aria-label',versionButton.title);
   }
  }
@@ -217,13 +223,13 @@ function start(){
   if(action==='measure'){propertyTab='dimensions';render();return;}
   if(action==='grid'){const v=api.view();v.setGridVisible(!v.gridVisible);render();return;}
   if(['pan','zoom','orbit'].includes(action)){tool=tool===action?'select':action;api.view().dragMode=tool==='select'?'select':tool;render();return;}
-  if(action==='cad'||action==='pcb'){$(action).click();editing=false;api.faceSelection=false;render();return;}
+  if(action==='cad'||action==='pcb'){switchLayout(action==='pcb'?'kicad':layout==='kicad'?'fusion':layout);editing=false;api.faceSelection=false;render();return;}
  }
  function mkMenu(){
   if(layout==='kicad')return window.GeometryKiCad?.menus();
   const menus=$('menus');menus.replaceChildren();
   if(layout==='blender'){
-   menus.append(menu('File',[['New cube',()=>act('new')],['Open',()=>act('open')],['Examples',()=>act('examples')],['Save document',()=>exportFile('save')],['Generate',()=>act('generate')],['Export STL',()=>exportFile('stl')],['Export STEP',()=>exportFile('step')],['Generate',()=>act('generate')]]),
+   menus.append(menu('File',[['New cube',()=>act('new')],['Open',()=>act('open')],['Examples',()=>act('examples')],['Save document',()=>exportFile('save')],['Generate',()=>act('generate')],['Export STL',()=>exportFile('stl')],['Export STEP',()=>exportFile('step')]]),
     menu('Edit',[['Undo',()=>act('undo')],['Redo',()=>act('redo')],['Edit mesh copy',convertMesh]]),
     menu('View',[['Frame all',()=>act('view.frame')],['Front',()=>act('view.front')],['Top',()=>act('view.top')],['Preferences',()=>act('settings')]]),
     menu('Add',[['Box',()=>act('box')],['Cylinder',()=>act('cylinder')]]));

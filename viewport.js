@@ -213,7 +213,7 @@ class Viewport{
    }
    g.uniform2f(this.uni.outlineOffset,0,0);g.uniform1f(this.uni.outline,0);g.depthMask(true);g.enable(g.DEPTH_TEST);
   }
-  if(this.visible){g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1,1);draw(0,g.TRIANGLES);g.polygonOffset(-1,-1);draw(3,g.TRIANGLES);g.disable(g.POLYGON_OFFSET_FILL);if(this.showEdges!==false)draw(1,g.LINES);}this.drawMs=performance.now()-started;
+  if(this.visible){g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1,1);draw(0,g.TRIANGLES);g.polygonOffset(-1,-1);draw(3,g.TRIANGLES);g.disable(g.POLYGON_OFFSET_FILL);if(this.showEdges!==false)draw(1,g.LINES);}this.drawMs=performance.now()-started;c.dispatchEvent(new Event('geometryviewportrender'));
  }
 }
 root.Viewport=Viewport;

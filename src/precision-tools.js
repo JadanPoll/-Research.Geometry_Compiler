@@ -199,7 +199,7 @@ function start(){
    if(typing)return;
    const key=e.key.toLowerCase();
    if(['x','y','z'].includes(key)&&['move','rotate','scale'].includes(modal.op)){
-    e.preventDefault();e.stopImmediatePropagation();modal.axis=key;modal.typed=true;modal.vector=null;modal.previewFn();return;
+    e.preventDefault();e.stopImmediatePropagation();modal.axis=key;modal.vector=null;modal.previewFn();return;
    }
    if(/^[0-9.\-]$/.test(e.key)||e.key==='Backspace'){
     e.preventDefault();e.stopImmediatePropagation();const m=modal;
@@ -293,7 +293,7 @@ function start(){
    dims.append(button('Set dimensions',()=>{
     const v=Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,Number(i.value)]));
     if(Object.values(v).some(n=>!Number.isFinite(n)||Math.abs(n)>1e6)||('Width'in v&&(v.Width<=0||v.Height<=0))||('Radius'in v&&v.Radius<=0)||('Length'in v&&v.Length<=0)){say('Enter valid dimensions.');return;}
-    if(s.kind==='line'){const a=s.points.at(-1)||[0,0],r=v.Angle*Math.PI/180;s.points.push([a[0]+v.Length*Math.cos(r),a[1]+v.Length*Math.sin(r)]);s.shape=null;}
+    if(s.kind==='line'){if(!s.points.length)s.points.push([0,0]);const a=s.points.at(-1),r=v.Angle*Math.PI/180;s.points.push([a[0]+v.Length*Math.cos(r),a[1]+v.Length*Math.sin(r)]);s.shape=null;}
     else{s.points=[];s.shape=s.kind==='circle'?{kind:'circle',radius:v.Radius,x:v.X,y:v.Y}:{kind:'rectangle',width:v.Width,height:v.Height,x:v.X,y:v.Y};}
     draw();
    }));
@@ -371,7 +371,7 @@ function start(){
   const preview=svg('svg',{class:'precision-overlay extrude-preview'});area.append(preview);
   const handle=button('↕',()=>{});handle.className='precision-handle';handle.title='Drag extrusion distance';area.append(handle);
   const row=document.createElement('div');row.className='precision-row';panel.append(row);
-  const f=fusionModal={cleanup:()=>{panel.remove();preview.remove();handle.remove();},apply:null};
+  const f=fusionModal={cleanup:()=>{canvas.removeEventListener('geometryviewportrender',draw);panel.remove();preview.remove();handle.remove();},apply:null};
   const pts=profilePoints(sh),center=mean(pts.map(p=>[...p,0]));
   function draw(){
    const z=Number(input.value);preview.replaceChildren();
@@ -383,7 +383,7 @@ function start(){
    preview.append(polygon(b,op.value==='Cut'?'#d2676755':'#4b97df55'));
    const p=project([center[0],center[1],z]);if(p){handle.style.left=p[0]+'px';handle.style.top=p[1]+'px';}
   }
-  input.oninput=draw;op.onchange=draw;
+  input.oninput=draw;op.onchange=draw;canvas.addEventListener('geometryviewportrender',draw);draw();
   let dragStart=null;
   handle.addEventListener('pointerdown',e=>{e.preventDefault();handle.setPointerCapture(e.pointerId);dragStart=[e.clientX,e.clientY,Number(input.value)];});
   handle.addEventListener('pointermove',e=>{

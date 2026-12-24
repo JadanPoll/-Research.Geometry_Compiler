@@ -103,7 +103,7 @@ shell.innerHTML=shopSceneHTML;
 document.body.append(shell);
 const $=id=>document.getElementById(id),panel=$('shopStationPanel'),screenLayer=$('shopWorldPanels');
 const worldScreens={
- bandsaw:{size:[160,220],normal:[1,0,0],corners:[[-3.745,-2.25,1.08],[-3.745,-1.98,1.08],[-3.745,-1.98,1.46],[-3.745,-2.25,1.46]]},
+ bandsaw:{size:[160,220],normal:[1,0,0],corners:[[-3.745,-2.25,1.46],[-3.745,-1.98,1.46],[-3.745,-1.98,1.08],[-3.745,-2.25,1.08]]},
  printer:{size:[160,224],normal:[1,0,0],corners:[[4.285,-2.32,1.44],[4.285,-2.02,1.44],[4.285,-2.02,1.02],[4.285,-2.32,1.02]]},
  laser:{size:[180,216],normal:[1,0,0],corners:[[4.49,1.82,1.06],[4.49,2.07,1.06],[4.49,2.07,.76],[4.49,1.82,.76]]}
 };
@@ -173,7 +173,7 @@ function makeSwitch(label,initial,onChange){
  b.append(name,track,stateLabel);
  function paint(){b.setAttribute('aria-pressed',String(value));stateLabel.textContent=value?'ON':'OFF';track.classList.toggle('on',value);}
  paint();b.addEventListener('click',()=>{value=!value;paint();onChange(value);});
- return {element:b,set:value=>{value=!!value;paint();}};
+ return {element:b,set:next=>{value=!!next;paint();}};
 }
 function card(title,content){const c=document.createElement('section');c.className='shop-machine-card';const h=document.createElement('h3');h.textContent=title;c.append(h,content);return c;}
 function setPanelStatus(text,good=false){
@@ -298,7 +298,7 @@ function renderBandsaw(){
 function renderPrinter(){
  const s=state.printer,wrap=document.createElement('div');wrap.className='shop-practice-task';
  const screen=document.createElement('div');screen.className='shop-mainsail-screen';
- screen.innerHTML='<div class="shop-screen-head"><strong>MAINSAl</strong><span>Voron · Klipper</span></div><div class="shop-temp-row"></div><div class="shop-screen-job"></div>';
+ screen.innerHTML='<div class="shop-screen-head"><strong>MAINSAIL</strong><span>Voron · Klipper</span></div><div class="shop-temp-row"></div><div class="shop-screen-job"></div>';
  const temps=screen.querySelector('.shop-temp-row');temps.append(tempTile('HOTEND',s.preheat?'205':'22','°C'),tempTile('BED',s.preheat?'60':'22','°C'));
  const job=screen.querySelector('.shop-screen-job');job.textContent=s.queued?'enclosure.stl · selected · needs slicing':'Files · no sliced G-code available';
  const intro=document.createElement('p');intro.textContent='Machine workflow puzzle · prepare the printer and inspect the file state before a job.';
