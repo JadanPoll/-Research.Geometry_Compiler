@@ -1,3 +1,4 @@
+import './diagnostics.js';
 import { installWorkspaceBridge } from './workspace-bridge.js';
 import '../engine.js';
 import '../viewport.js';

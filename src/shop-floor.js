@@ -95,7 +95,7 @@ const state={
  bench:{clamped:false,measurement:20}
 };
 const shell=document.createElement('section');shell.id='shopFloorExperience';shell.className='shop-floor-experience';shell.hidden=true;
-const shopSceneHTML='<header class="shop-floor-top"><div><strong>SHOP FLOOR</strong><span id="shopLocation">Workshop overview</span></div><span class="shop-sim-tag">PRACTICE SCENE · NO MACHINE CONNECTED</span><button type="button" id="shopExit">Return to CAD</button></header><div class="shop-floor-grid"><div class="shop-scene"><canvas id="shopScene" aria-label="Interactive 3D workshop"></canvas><div class="shop-scene-tip">Tap a machine to approach · tap the floor to move · drag to look around</div></div><aside class="shop-controls"><div id="shopStationPanel"></div></aside></div>';
+const shopSceneHTML='<header class="shop-floor-top"><div><strong>SHOP FLOOR</strong><span id="shopLocation">Workshop overview</span></div><span class="shop-sim-tag">PRACTICE SCENE · NO MACHINE CONNECTED</span><button type="button" data-open-diagnostics>Diagnostics</button><button type="button" id="shopExit">Return to CAD</button></header><div class="shop-floor-grid"><div class="shop-scene"><canvas id="shopScene" aria-label="Interactive 3D workshop"></canvas><div class="shop-scene-tip">Tap a machine to approach · tap the floor to move · drag to look around</div></div><aside class="shop-controls"><div id="shopStationPanel"></div></aside></div>';
 shell.innerHTML=shopSceneHTML;
 document.body.append(shell);
 const $=id=>document.getElementById(id),panel=$('shopStationPanel');
@@ -266,7 +266,7 @@ function open(){
  shell.hidden=false;if(versionButton)$('shopExit').before(versionButton);renderStation();requestAnimationFrame(()=>{buildScene();});
 }
 $('shopExit').addEventListener('click',close);
-window.GeometryShopFloor={open,close,stations};
+window.GeometryShopFloor={open,close,stations,getState:()=>({available:true,open:!shell.hidden,activeStation:active,station:active?stations[active].name:null,sceneReady:!!sceneView,canvas:sceneView?{width:$('shopScene').width,height:$('shopScene').height}:null})};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{const b=$('openMachine');if(b)b.onclick=open;},{once:true});
 else{const b=$('openMachine');if(b)b.onclick=open;}
 })();

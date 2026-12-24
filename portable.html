@@ -61,6 +61,105 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
 <p id="status" role="status">Choose an example and generate it.</p><pre id="issues" hidden></pre></section>
 <small>Dimensions use millimetres. Edit the JSON to change the design. CAD runs with OpenCascade and PCB generation uses tscircuit in separate workers.</small>
 </main><script>
+(function(){
+'use strict';
+if(window.GeometryDiagnostics)return;
+const errors=[];
+const limit=30;
+function record(error){
+ errors.push(error);
+ if(errors.length>limit)errors.splice(0,errors.length-limit);
+}
+function reasonText(reason){
+ if(reason instanceof Error)return reason.name+': '+reason.message;
+ try{return typeof reason==='string'?reason:JSON.stringify(reason);}catch{return String(reason);}
+}
+window.addEventListener('error',event=>{
+ record({type:'error',message:event.message||'Script error',source:event.filename||null,line:event.lineno||null,column:event.colno||null});
+});
+window.addEventListener('unhandledrejection',event=>{
+ record({type:'unhandledrejection',reason:reasonText(event.reason)});
+});
+const dimensions=canvas=>{
+ if(!canvas)return null;
+ const rect=canvas.getBoundingClientRect();
+ return {cssWidth:Math.round(rect.width),cssHeight:Math.round(rect.height),pixelWidth:canvas.width,pixelHeight:canvas.height};
+};
+function collect(){
+ const appVersion=document.getElementById('appVersion')?.textContent.trim()||'unknown';
+ const pcb=document.getElementById('pcb');
+ const status=document.getElementById('status');
+ const issues=document.getElementById('issues');
+ return {
+  schema:'geometry_compiler.diagnostic_report.v1',
+  capturedAt:new Date().toISOString(),
+  app:{name:'Geometry Compiler',version:appVersion,page:location.href.split('#')[0]},
+  runtime:{
+   userAgent:navigator.userAgent,
+   language:navigator.language||null,
+   secureContext:window.isSecureContext,
+   viewport:{width:window.innerWidth,height:window.innerHeight,devicePixelRatio:window.devicePixelRatio||1},
+   readyState:document.readyState
+  },
+  workspace:{
+   layout:window.GeometryLayout?.layout||null,
+   mode:pcb?.getAttribute('aria-pressed')==='true'?'pcb':'cad',
+   shellClass:document.getElementById('geometryShell')?.className||null,
+   status:(status?.textContent||'').trim().slice(0,1200),
+   issueText:(issues?.textContent||'').trim().slice(0,4000),
+   cadCanvas:dimensions(document.getElementById('view')),
+   pcbPreview:!!document.getElementById('svg')?.getAttribute('src')
+  },
+  modules:{
+   workspace:typeof window.GeometryWorkspace,
+   viewport:typeof window.Viewport,
+   layout:typeof window.GeometryLayout,
+   precision:typeof window.GeometryPrecision,
+   kicad:typeof window.GeometryKiCad,
+   shopFloor:typeof window.GeometryShopFloor
+  },
+  shopFloor:window.GeometryShopFloor?.getState?.()||{
+   available:!!window.GeometryShopFloor,
+   open:!!document.getElementById('shopFloorExperience')&&!document.getElementById('shopFloorExperience').hidden
+  },
+  recentRuntimeErrors:errors.slice(-20)
+ };
+}
+function report(){return JSON.stringify(collect(),null,2);}
+const overlay=document.createElement('div');
+overlay.className='geometry-diagnostics';
+overlay.hidden=true;
+overlay.innerHTML='<section class="geometry-diagnostics-card" role="dialog" aria-modal="true" aria-labelledby="geometryDiagnosticsTitle"><header><div><strong id="geometryDiagnosticsTitle">Diagnostic copy report</strong><small>Current app state and recent runtime errors</small></div><button type="button" data-diagnostics-close aria-label="Close diagnostic report">Close</button></header><textarea readonly spellcheck="false" aria-label="Diagnostic report JSON"></textarea><footer><span role="status" data-diagnostics-status></span><button type="button" data-diagnostics-refresh>Refresh</button><button type="button" class="primary" data-diagnostics-copy>Copy report</button></footer></section>';
+document.body.append(overlay);
+const output=overlay.querySelector('textarea'),status=overlay.querySelector('[data-diagnostics-status]');
+function refresh(){output.value=report();}
+function close(){overlay.hidden=true;}
+function open(){refresh();overlay.hidden=false;overlay.querySelector('[data-diagnostics-copy]').focus();}
+async function copy(){
+ refresh();
+ try{
+  if(!navigator.clipboard?.writeText)throw new Error('Clipboard API unavailable');
+  await navigator.clipboard.writeText(output.value);
+  status.textContent='Report copied. Paste it into your LLM.';
+ }catch{
+  output.focus();output.select();
+  let copied=false;
+  try{copied=document.execCommand('copy');}catch{}
+  status.textContent=copied?'Report copied. Paste it into your LLM.':'Copy blocked; the report is selected for manual copying.';
+ }
+}
+document.addEventListener('click',event=>{
+ const target=event.target instanceof Element?event.target:null;
+ if(target?.closest('[data-open-diagnostics]'))open();
+ if(target?.closest('[data-diagnostics-close]'))close();
+ if(target?.closest('[data-diagnostics-refresh]')){refresh();status.textContent='Report refreshed.';}
+ if(target?.closest('[data-diagnostics-copy]'))copy();
+ if(target===overlay)close();
+});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!overlay.hidden)close();});
+window.GeometryDiagnostics={open,close,report,get recentErrors(){return errors.slice();}};
+})();
+</script><script>
 (() => {
   // <define:__RUNTIME_MANIFEST__>
   var define_RUNTIME_MANIFEST_default = { version: 1, assets: { "manifold-BE4c7gO-.wasm": { hash: "73e3b419ad31294f6b1cc478173944e50efc4a34bfdeeff0107bdfc12975f11c", size: 541470, mime: "application/wasm", parts: ["73e3b419ad31294f6b1c.000.gzpart"] }, "replicad_single-g5eiaENB.wasm": { hash: "a9335919fa64bfeaee3e241d3139ad134022682429c6688e20d8ca12093d33d9", size: 22942327, mime: "application/wasm", parts: ["a9335919fa64bfeaee3e.000.gzpart", "a9335919fa64bfeaee3e.001.gzpart", "a9335919fa64bfeaee3e.002.gzpart", "a9335919fa64bfeaee3e.003.gzpart", "a9335919fa64bfeaee3e.004.gzpart", "a9335919fa64bfeaee3e.005.gzpart", "a9335919fa64bfeaee3e.006.gzpart", "a9335919fa64bfeaee3e.007.gzpart", "a9335919fa64bfeaee3e.008.gzpart", "a9335919fa64bfeaee3e.009.gzpart"] }, "cad.js": { hash: "2218b2daa328bd9b947d7199e7b49f101dc6e0c8dba3c877b388a61798ac678a", size: 590136, mime: "text/javascript", parts: ["2218b2daa328bd9b947d.000.gzpart"] }, "pcb.js": { hash: "6bfce8bd91a4eb689c32bf5f016b0e3c8dbfb59fcea4318304ae69a1e04b5e02", size: 20934671, mime: "text/javascript", parts: ["6bfce8bd91a4eb689c32.000.gzpart", "6bfce8bd91a4eb689c32.001.gzpart", "6bfce8bd91a4eb689c32.002.gzpart", "6bfce8bd91a4eb689c32.003.gzpart", "6bfce8bd91a4eb689c32.004.gzpart", "6bfce8bd91a4eb689c32.005.gzpart", "6bfce8bd91a4eb689c32.006.gzpart"] } }, engines: { cad: "cad.js", pcb: "pcb.js" } };
@@ -2196,7 +2295,7 @@ installWorkspaceBridge({
 function start(){
  const api=window.GeometryWorkspace;if(!api||document.getElementById('geometryShell'))return;
  const $=id=>document.getElementById(id);
- const APP_VERSION='0.2.6';
+ const APP_VERSION=document.getElementById('appVersion')?.textContent.trim().replace(/^v/,'')||'development';
  const paths={
   select:'<path d="M5 3l13 10-7 1-3 7z"/>',
   move:'<path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/>',
@@ -2230,7 +2329,7 @@ function start(){
  const shell=document.createElement('div');shell.id='geometryShell';shell.className='blender';
  shell.innerHTML=`
  <div class="appbar bar line"><span id="appMark"></span><div class="menubar bar" id="menus"></div><span class="grow"></span>
- <div class="workspace-switch"><button data-layout="blender">Blender</button><button data-layout="fusion">Fusion</button><button data-layout="kicad">KiCad</button><button id="openMachine">Shop floor</button></div></div>
+ <div class="workspace-switch"><button data-layout="blender">Blender</button><button data-layout="fusion">Fusion</button><button data-layout="kicad">KiCad</button><button id="openMachine">Shop floor</button><button type="button" data-open-diagnostics>Diagnostics</button></div></div>
  <div class="workspace-tabs bar line" id="tabs"></div>
  <div class="workspace-body">
  <div class="viewport-area">
@@ -3741,6 +3840,16 @@ body.geometry-app > main {display:none!important}
  .shop-waypoints{max-width:calc(100% - 16px)}
 }
 
+.geometry-diagnostics[hidden]{display:none!important}
+.geometry-diagnostics{position:fixed;inset:0;z-index:40000;display:grid;place-items:center;padding:14px;background:#071015bb;color:#e6eef0;font:14px/1.45 system-ui,-apple-system,sans-serif}
+.geometry-diagnostics-card{display:flex;flex-direction:column;gap:10px;width:min(850px,100%);max-height:min(88vh,900px);margin:0;border:1px solid #68777c;border-radius:9px;background:#202a30;box-shadow:0 15px 55px #0009;padding:12px}
+.geometry-diagnostics-card>header,.geometry-diagnostics-card>footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.geometry-diagnostics-card>header>div{display:grid;margin-right:auto}.geometry-diagnostics-card>header strong{font-size:16px;color:#f2f5f5}.geometry-diagnostics-card>header small{color:#aebbc0}
+.geometry-diagnostics-card textarea{width:100%;min-height:min(55vh,560px);resize:vertical;border:1px solid #425159;border-radius:5px;background:#10171b;color:#e4edef;padding:10px;font:12px/1.45 ui-monospace,SFMono-Regular,monospace}
+.geometry-diagnostics-card button{min-height:36px;border:1px solid #64747a;border-radius:5px;background:#2b373e;color:#e5ecee;padding:6px 10px}
+.geometry-diagnostics-card button.primary{background:#1d5c86;border-color:#3987b5}
+.geometry-diagnostics-card footer [role=status]{margin-right:auto;color:#aebbc0}
+
 </style>
 <script>
 (function(){
@@ -3840,7 +3949,7 @@ const state={
  bench:{clamped:false,measurement:20}
 };
 const shell=document.createElement('section');shell.id='shopFloorExperience';shell.className='shop-floor-experience';shell.hidden=true;
-const shopSceneHTML='<header class="shop-floor-top"><div><strong>SHOP FLOOR</strong><span id="shopLocation">Workshop overview</span></div><span class="shop-sim-tag">PRACTICE SCENE · NO MACHINE CONNECTED</span><button type="button" id="shopExit">Return to CAD</button></header><div class="shop-floor-grid"><div class="shop-scene"><canvas id="shopScene" aria-label="Interactive 3D workshop"></canvas><div class="shop-scene-tip">Tap a machine to approach · tap the floor to move · drag to look around</div></div><aside class="shop-controls"><div id="shopStationPanel"></div></aside></div>';
+const shopSceneHTML='<header class="shop-floor-top"><div><strong>SHOP FLOOR</strong><span id="shopLocation">Workshop overview</span></div><span class="shop-sim-tag">PRACTICE SCENE · NO MACHINE CONNECTED</span><button type="button" data-open-diagnostics>Diagnostics</button><button type="button" id="shopExit">Return to CAD</button></header><div class="shop-floor-grid"><div class="shop-scene"><canvas id="shopScene" aria-label="Interactive 3D workshop"></canvas><div class="shop-scene-tip">Tap a machine to approach · tap the floor to move · drag to look around</div></div><aside class="shop-controls"><div id="shopStationPanel"></div></aside></div>';
 shell.innerHTML=shopSceneHTML;
 document.body.append(shell);
 const $=id=>document.getElementById(id),panel=$('shopStationPanel');
@@ -4011,7 +4120,7 @@ function open(){
  shell.hidden=false;if(versionButton)$('shopExit').before(versionButton);renderStation();requestAnimationFrame(()=>{buildScene();});
 }
 $('shopExit').addEventListener('click',close);
-window.GeometryShopFloor={open,close,stations};
+window.GeometryShopFloor={open,close,stations,getState:()=>({available:true,open:!shell.hidden,activeStation:active,station:active?stations[active].name:null,sceneReady:!!sceneView,canvas:sceneView?{width:$('shopScene').width,height:$('shopScene').height}:null})};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{const b=$('openMachine');if(b)b.onclick=open;},{once:true});
 else{const b=$('openMachine');if(b)b.onclick=open;}
 })();

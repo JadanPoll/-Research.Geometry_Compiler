@@ -1,3 +1,4 @@
+import '../diagnostics.js';
 import '../../engine.js';
 import '../../viewport.js';
 import '../workbench.js';

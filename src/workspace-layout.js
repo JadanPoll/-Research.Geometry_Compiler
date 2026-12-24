@@ -4,7 +4,7 @@
 function start(){
  const api=window.GeometryWorkspace;if(!api||document.getElementById('geometryShell'))return;
  const $=id=>document.getElementById(id);
- const APP_VERSION='0.2.6';
+ const APP_VERSION=document.getElementById('appVersion')?.textContent.trim().replace(/^v/,'')||'development';
  const paths={
   select:'<path d="M5 3l13 10-7 1-3 7z"/>',
   move:'<path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/>',
@@ -38,7 +38,7 @@ function start(){
  const shell=document.createElement('div');shell.id='geometryShell';shell.className='blender';
  shell.innerHTML=`
  <div class="appbar bar line"><span id="appMark"></span><div class="menubar bar" id="menus"></div><span class="grow"></span>
- <div class="workspace-switch"><button data-layout="blender">Blender</button><button data-layout="fusion">Fusion</button><button data-layout="kicad">KiCad</button><button id="openMachine">Shop floor</button></div></div>
+ <div class="workspace-switch"><button data-layout="blender">Blender</button><button data-layout="fusion">Fusion</button><button data-layout="kicad">KiCad</button><button id="openMachine">Shop floor</button><button type="button" data-open-diagnostics>Diagnostics</button></div></div>
  <div class="workspace-tabs bar line" id="tabs"></div>
  <div class="workspace-body">
  <div class="viewport-area">

@@ -235,3 +235,13 @@ body.geometry-app > main {display:none!important}
  .shop-controls{border-left:0;border-top:1px solid #364249}
  .shop-waypoints{max-width:calc(100% - 16px)}
 }
+
+.geometry-diagnostics[hidden]{display:none!important}
+.geometry-diagnostics{position:fixed;inset:0;z-index:40000;display:grid;place-items:center;padding:14px;background:#071015bb;color:#e6eef0;font:14px/1.45 system-ui,-apple-system,sans-serif}
+.geometry-diagnostics-card{display:flex;flex-direction:column;gap:10px;width:min(850px,100%);max-height:min(88vh,900px);margin:0;border:1px solid #68777c;border-radius:9px;background:#202a30;box-shadow:0 15px 55px #0009;padding:12px}
+.geometry-diagnostics-card>header,.geometry-diagnostics-card>footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.geometry-diagnostics-card>header>div{display:grid;margin-right:auto}.geometry-diagnostics-card>header strong{font-size:16px;color:#f2f5f5}.geometry-diagnostics-card>header small{color:#aebbc0}
+.geometry-diagnostics-card textarea{width:100%;min-height:min(55vh,560px);resize:vertical;border:1px solid #425159;border-radius:5px;background:#10171b;color:#e4edef;padding:10px;font:12px/1.45 ui-monospace,SFMono-Regular,monospace}
+.geometry-diagnostics-card button{min-height:36px;border:1px solid #64747a;border-radius:5px;background:#2b373e;color:#e5ecee;padding:6px 10px}
+.geometry-diagnostics-card button.primary{background:#1d5c86;border-color:#3987b5}
+.geometry-diagnostics-card footer [role=status]{margin-right:auto;color:#aebbc0}
