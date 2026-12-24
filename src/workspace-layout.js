@@ -561,7 +561,11 @@ function start(){
   hint(layout==='blender'?'Blender workspace · Select a model or use the toolbar':layout==='kicad'?'KiCad workspace · Select a component or net':'Fusion workspace · Design');
  }
  function switchLayout(next){
-  if(next===layout)return;
+  if(next===layout){
+   if(next==='kicad'&&state().mode!=='pcb')api.switchMode('pcb');
+   if(next!=='kicad'&&state().mode==='pcb')api.switchMode('cad');
+   return;
+  }
   window.GeometryPrecision?.cancel();
   if(next==='kicad'&&state().mode!=='pcb')api.switchMode('pcb');
   if(next!=='kicad'&&state().mode==='pcb')api.switchMode('cad');
