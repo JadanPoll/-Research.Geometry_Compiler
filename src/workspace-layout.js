@@ -4,6 +4,7 @@
 function start(){
  const api=window.GeometryWorkspace;if(!api||document.getElementById('geometryShell'))return;
  const $=id=>document.getElementById(id);
+ const APP_VERSION='0.2.1';
  const paths={
   select:'<path d="M5 3l13 10-7 1-3 7z"/>',
   move:'<path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/>',
@@ -50,7 +51,7 @@ function start(){
  <aside class="side" id="side"><div class="outliner" id="outliner"></div><div class="properties" id="properties"></div></aside>
  <div class="timeline" id="timeline"></div>
  </div>
- <div class="statusbar line"><span id="statusHint"></span></div>
+ <div class="statusbar line"><span id="statusHint"></span><button type="button" id="appVersion" class="app-version" data-state="checking" title="Checking for updates">v</button></div>
  <div id="drawer" class="drawer" hidden><div class="bar"><strong class="grow" id="drawerTitle">Workspace</strong><button id="closeDrawer">Close</button></div><div id="drawerContent"></div></div>
  `;
  document.body.append(shell);document.body.classList.add('geometry-app');
@@ -123,6 +124,49 @@ function start(){
   $('drawerTitle').textContent={examples:'Examples',files:'GitHub repository',document:'Design document',settings:'Preferences',machine:'Shop floor'}[name]||'Workspace';
   drawer.hidden=false;closeMenu();
  }
+ const versionButton=$('appVersion');versionButton.textContent='v'+APP_VERSION;
+ const versionParts=s=>String(s||'0').split('.').map(x=>Number.parseInt(x,10)||0);
+ const compareVersions=(a,b)=>{const x=versionParts(a),y=versionParts(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)>(y[i]||0)?1:-1;}return 0;};
+ versionButton.onclick=()=>{if(versionButton.dataset.state==='stale')window.open('https://htmlpreview.github.io/?https://github.com/JadanPoll/-Research.Geometry_Compiler/blob/main/portable.html','_blank','noopener,noreferrer');};
+ async function checkAppVersion(){
+  try{
+   const response=await fetch('https://raw.githubusercontent.com/JadanPoll/-Research.Geometry_Compiler/main/package.json?fresh='+Date.now(),{cache:'no-store'});
+   if(!response.ok)throw Error('version manifest unavailable');
+   const latest=(await response.json()).version;
+   if(typeof latest!=='string'||!/^[0-9]+(?:\.[0-9]+)*$/.test(latest))throw Error('invalid version manifest');
+   const stale=compareVersions(latest,APP_VERSION)>0;
+   versionButton.dataset.state=stale?'stale':'current';
+   versionButton.textContent=stale?'Update · v'+latest:'v'+APP_VERSION;
+   versionButton.title=stale?'This page is v'+APP_VERSION+'. Open the latest GitHub-hosted portable page in a new tab.':'Geometry Compiler v'+APP_VERSION+' · current';
+   versionButton.setAttribute('aria-label',versionButton.title);
+  }catch{
+   versionButton.dataset.state='unknown';versionButton.title='Could not check for a newer version. Current page: v'+APP_VERSION;
+   versionButton.setAttribute('aria-label',versionButton.title);
+  }
+ }
+ checkAppVersion();
+ const precisionDetails=document.createElement('details');precisionDetails.className='precision-touch-settings';
+ const precisionSummary=document.createElement('summary');precisionSummary.textContent='Precision touch pointer';
+ const precisionHelp=document.createElement('p');precisionHelp.textContent='Move the cursor with one finger, then tap to pick. Drag lock turns the next touch into a slow drag. Two-finger pan and pinch stay unchanged.';
+ const precisionRow=document.createElement('div');precisionRow.className='precision-touch-row';
+ const precisionToggle=document.createElement('button');precisionToggle.type='button';precisionToggle.textContent='Off';precisionToggle.setAttribute('aria-pressed','false');
+ const precisionSpeed=document.createElement('select');precisionSpeed.setAttribute('aria-label','Precision cursor speed');
+ for(const [value,label] of [[.25,'0.25×'],[.5,'0.5×'],[.75,'0.75×'],[1,'1×']]){const option=document.createElement('option');option.value=value;option.textContent=label;precisionSpeed.append(option);}
+ precisionSpeed.value='.5';
+ const precisionDrag=document.createElement('button');precisionDrag.type='button';precisionDrag.textContent='Drag lock off';precisionDrag.disabled=true;precisionDrag.setAttribute('aria-pressed','false');
+ precisionRow.append(precisionToggle,precisionSpeed,precisionDrag);precisionDetails.append(precisionSummary,precisionHelp,precisionRow);
+ $('controlSettings')?.append(precisionDetails);
+ precisionToggle.onclick=()=>{
+  const view=api.view(),on=!(view?.precisionTouch);if(!view)return;
+  view.setPrecisionTouch(on);precisionToggle.textContent=on?'On':'Off';precisionToggle.setAttribute('aria-pressed',String(on));
+  precisionDrag.disabled=!on;if(!on){precisionDrag.textContent='Drag lock off';precisionDrag.setAttribute('aria-pressed','false');}
+  hint(on?'Precision touch enabled · tap to pick, drag lock for a slow drag':'Precision touch disabled · standard canvas gestures restored');
+ };
+ precisionSpeed.onchange=()=>api.view()?.setPrecisionSpeed(Number(precisionSpeed.value));
+ precisionDrag.onclick=()=>{
+  const view=api.view(),on=!(view?.precisionDragLock);if(!view)return;
+  view.setPrecisionDragLock(on);precisionDrag.textContent=on?'Drag lock on':'Drag lock off';precisionDrag.setAttribute('aria-pressed',String(on));
+ };
  $('closeDrawer').onclick=()=>drawer.hidden=true;
  function closeMenu(){if(menuOpen){menuOpen.remove();menuOpen=null;}}
  document.addEventListener('pointerdown',e=>{if(menuOpen&&!menuOpen.parentElement?.contains(e.target))closeMenu();});

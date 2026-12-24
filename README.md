@@ -20,7 +20,7 @@ The portable page opens a Blender-style workspace with a dark viewport, tool she
 
 Expand **Examples** to open one of nine CAD and PCB designs. The gallery links to editable [JSON files](examples/README.md) and supports links such as `portable.html#example=cad-mounting-plate` on a hosted page.
 
-Use the workspace switcher to change the layout. Open **Preferences** to choose Blender- or Fusion-style controls, switch between trackpad and mouse-wheel navigation, and customize toolbar labels and keyboard bindings. Two fingers pan or pinch to zoom. The command registry is in [src/controls/commands.js](src/controls/commands.js).
+Use the workspace switcher to change the layout. Open **Preferences** to choose Blender- or Fusion-style controls, switch between trackpad and mouse-wheel navigation, customize toolbar labels and keyboard bindings, or enable the opt-in **Precision touch pointer**. It moves a visible cursor at adjustable relative speed; tap to pick and enable drag lock for a precise drag. Two-finger pan and pinch remain unchanged. The workspace version badge checks the current `main` release and opens the latest portable page when it detects a newer version. The command registry is in [src/controls/commands.js](src/controls/commands.js).
 
 The presets cover a subset of those applications. See [Minimum useful engineering workspace](Minimal.Serious.md) for the remaining engine and interface work.
 

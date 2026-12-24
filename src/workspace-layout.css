@@ -189,3 +189,12 @@ body.geometry-app > main {display:none!important}
 .project-pack>summary{font-weight:700;cursor:pointer}.project-pack-facts{display:flex;gap:6px;flex-wrap:wrap}
 .project-pack-facts span{background:#eef3f6;border-radius:5px;padding:5px 8px;font-size:12px}
 @media(max-width:700px){.machine-grid{grid-template-columns:1fr}.machine-status{flex-wrap:wrap}.machine-status span:last-child{margin-left:0;width:100%}}
+
+.app-version{min-height:28px;padding:3px 8px;border-radius:999px;font-size:11px;color:#556775;background:#f6f8fa}
+.app-version[data-state=current]{color:#276749}
+.app-version[data-state=stale]{font-weight:700;color:#8a4d00;background:#fff1db;border-color:#dca35b}
+.app-version[data-state=unknown]{color:#687782}
+.precision-touch-settings{margin-top:12px;padding:10px;border:1px solid #d7dfe5;border-radius:8px;background:#fff}
+.precision-touch-settings>p{font-size:12px;color:#687782;margin:5px 0 8px}
+.precision-touch-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.precision-touch-row select{min-height:36px}

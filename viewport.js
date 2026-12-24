@@ -4,7 +4,7 @@
 const {add,sub,mul,dot,cross,norm,normal,triangles,rayHit}=root.Geometry;
 class Viewport{
  constructor(canvas,onPick,onStatus){
-  this.canvas=canvas;this.pick=onPick;this.status=onStatus;this.yaw=.85;this.pitch=.55;this.distance=65;this.target=[0,0,0];this.mesh=null;this.face=null;this.points=new Map();this.frame=0;this.navigation="trackpad";this.keymap="blender";this.orthographic=false;this.appearance="fusion";this.selected=true;this.visible=true;this.gridVisible=true;this.dragMode="orbit";
+  this.canvas=canvas;this.pick=onPick;this.status=onStatus;this.yaw=.85;this.pitch=.55;this.distance=65;this.target=[0,0,0];this.mesh=null;this.face=null;this.points=new Map();this.frame=0;this.navigation="trackpad";this.keymap="blender";this.orthographic=false;this.appearance="fusion";this.selected=true;this.visible=true;this.gridVisible=true;this.dragMode="orbit";this.precisionTouch=false;this.precisionSpeed=.5;this.precisionDragLock=false;this.precisionCursor=null;this.precisionCursorEl=null;
   const g=this.gl=canvas.getContext('webgl',{antialias:true,alpha:false});
   if(!g)throw Error('WebGL unavailable');
   const shader=(type,src)=>{let s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s));return s};
@@ -29,13 +29,34 @@ class Viewport{
   const xy=e=>[e.clientX,e.clientY];
   canvas.addEventListener('pointerdown',e=>{
    e.preventDefault();canvas.setPointerCapture(e.pointerId);
-   this.points.set(e.pointerId,{xy:xy(e),start:xy(e),button:e.button,type:e.pointerType,moved:false});
+   const start=this.precisionTouch&&e.pointerType==='touch'?this.ensurePrecisionCursor():xy(e);
+   this.points.set(e.pointerId,{xy:xy(e),start,button:e.button,type:e.pointerType,moved:false,precision:this.precisionTouch&&e.pointerType==='touch'});
    if(this.points.size>1)for(const p of this.points.values())p.moved=true;
   });
   canvas.addEventListener('pointermove',e=>{
    const p=this.points.get(e.pointerId);if(!p)return;
    const old=p.xy,now=xy(e),dx=now[0]-old[0],dy=now[1]-old[1];
    const other=[...this.points.entries()].find(([id])=>id!==e.pointerId)?.[1];
+   if(p.precision&&!other){
+    const before=this.precisionCursor?{...this.precisionCursor}:this.ensurePrecisionCursor();
+    const rect=this.canvas.getBoundingClientRect(),speed=this.precisionSpeed;
+    this.precisionCursor={x:Math.max(rect.left+6,Math.min(rect.right-6,before.x+dx*speed)),
+      y:Math.max(rect.top+6,Math.min(rect.bottom-6,before.y+dy*speed))};
+    this.paintPrecisionCursor();
+    const moved=Math.hypot(this.precisionCursor.x-p.start[0],this.precisionCursor.y-p.start[1])>3;
+    if(this.precisionDragLock&&moved){
+     p.moved=true;
+     if(this.dragMode==='select'){
+      if(!this.selectionBox){this.selectionBox=document.createElement('div');Object.assign(this.selectionBox.style,{position:'fixed',pointerEvents:'none',zIndex:100,border:'1px solid #619cf2',background:'#619cf22b'});document.body.append(this.selectionBox);}
+      Object.assign(this.selectionBox.style,{left:Math.min(p.start[0],this.precisionCursor.x)+'px',top:Math.min(p.start[1],this.precisionCursor.y)+'px',width:Math.abs(this.precisionCursor.x-p.start[0])+'px',height:Math.abs(this.precisionCursor.y-p.start[1])+'px'});
+     }else{
+      const sx=dx*speed,sy=dy*speed;
+      const pan=this.dragMode==='pan';
+      if(this.dragMode==='zoom')this.zoom(Math.exp(sy*.012));else if(pan)this.pan(sx,sy);else this.orbit(sx,sy);
+     }
+    }else if(moved)p.moved=true;
+    p.xy=now;this.drawSoon();return;
+   }
    if(other&&p.type==='touch'){
     // Move the midpoint and adjust the distance independently.
     this.pan(dx/2,dy/2);
@@ -58,10 +79,11 @@ class Viewport{
   });
   const end=e=>{
    const p=this.points.get(e.pointerId);
+   const endPoint=p?.precision&&this.precisionCursor?[this.precisionCursor.x,this.precisionCursor.y]:[e.clientX,e.clientY];
    if(this.selectionBox){
-    if(p&&e.type==='pointerup'){let hit=null;for(let i=0;i<=4&&hit===null;i++)for(let j=0;j<=4&&hit===null;j++)hit=this.hit(p.start[0]+(e.clientX-p.start[0])*i/4,p.start[1]+(e.clientY-p.start[1])*j/4);this.pick(hit);}
+    if(p&&e.type==='pointerup'){let hit=null;for(let i=0;i<=4&&hit===null;i++)for(let j=0;j<=4&&hit===null;j++)hit=this.hit(p.start[0]+(endPoint[0]-p.start[0])*i/4,p.start[1]+(endPoint[1]-p.start[1])*j/4);this.pick(hit);}
     this.selectionBox.remove();this.selectionBox=null;
-   }else if(p&&!p.moved&&p.button===0&&e.type==='pointerup')this.pick(this.hit(e.clientX,e.clientY));
+   }else if(p&&!p.moved&&p.button===0&&e.type==='pointerup')this.pick(this.hit(endPoint[0],endPoint[1]));
    this.points.delete(e.pointerId);
   };
   canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
@@ -115,6 +137,33 @@ class Viewport{
  setNavigation({navigation=this.navigation,keymap=this.keymap}={}){
   this.navigation=navigation;this.keymap=keymap;
  }
+ ensurePrecisionCursor(){
+  if(!this.precisionCursor){const r=this.canvas.getBoundingClientRect();this.precisionCursor={x:r.left+r.width/2,y:r.top+r.height/2};}
+  return [this.precisionCursor.x,this.precisionCursor.y];
+ }
+ paintPrecisionCursor(){
+  if(!this.precisionTouch||!this.precisionCursor)return;
+  if(!this.precisionCursorEl){
+   const e=this.precisionCursorEl=document.createElement('div');
+   e.setAttribute('aria-hidden','true');
+   e.style.cssText='position:fixed;width:20px;height:20px;border:1.5px solid #00a36c;border-radius:50%;transform:translate(-50%,-50%);z-index:10000;pointer-events:none;box-shadow:0 0 0 2px #fff9,0 1px 5px #0008';
+   const center=document.createElement('i');center.style.cssText='position:absolute;width:4px;height:4px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#00a36c';
+   e.append(center);document.body.append(e);
+  }
+  Object.assign(this.precisionCursorEl.style,{left:this.precisionCursor.x+'px',top:this.precisionCursor.y+'px'});
+ }
+ setPrecisionTouch(on){
+  this.precisionTouch=!!on;this.precisionDragLock=false;this.points.clear();
+  if(this.precisionTouch){this.ensurePrecisionCursor();this.paintPrecisionCursor();}
+  else{this.precisionCursor=null;this.precisionCursorEl?.remove();this.precisionCursorEl=null;this.selectionBox?.remove();this.selectionBox=null;}
+  this.drawSoon();return this.precisionTouch;
+ }
+ setPrecisionSpeed(speed){
+  const allowed=[.25,.5,.75,1];
+  if(!allowed.includes(Number(speed)))return this.precisionSpeed;
+  this.precisionSpeed=Number(speed);return this.precisionSpeed;
+ }
+ setPrecisionDragLock(on){this.precisionDragLock=!!on&&this.precisionTouch;return this.precisionDragLock;}
  camera(){let dir=[Math.cos(this.pitch)*Math.cos(this.yaw),Math.cos(this.pitch)*Math.sin(this.yaw),Math.sin(this.pitch)];
   let eye=add(this.target,mul(dir,this.distance)),forward=mul(dir,-1),right=norm(cross(forward,[0,0,1])),up=cross(right,forward);return {eye,forward,right,up};}
  upload(i,arr){let g=this.gl,b=new Float32Array(arr);g.bindBuffer(g.ARRAY_BUFFER,this.buffers[i]);g.bufferData(g.ARRAY_BUFFER,b,g.STATIC_DRAW);this.buffers[i].count=b.length/9;}

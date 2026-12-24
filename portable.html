@@ -174,6 +174,38 @@ body.geometry-app > main {display:none!important}
 }
 #geometryShell .precision-sketch .precision-row {max-height:40%;overflow:auto}
 
+
+.machine-panel{font:14px/1.4 system-ui,sans-serif;color:#202b35}
+.machine-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.machine-heading small{display:block;color:#667582;margin-top:3px}
+.machine-badge{border:1px solid #b9753b;border-radius:999px;color:#9a551e;font-size:11px;font-weight:700;letter-spacing:.05em;padding:4px 8px}
+.machine-tabs,.machine-actions,.project-pack-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.machine-tabs button[aria-selected=true]{background:#263746;color:#fff}
+.machine-status{display:flex;align-items:center;gap:8px;padding:10px;background:#f3f6f8;border:1px solid #d7dfe5;border-radius:8px}
+.machine-status span:last-child{margin-left:auto;color:#697782;font-size:12px}
+.machine-dot{width:9px;height:9px;border-radius:50%;background:#a77a36;display:inline-block}
+.machine-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.machine-card{background:#fff;border:1px solid #d7dfe5;border-radius:8px;padding:12px;margin:0!important}
+.machine-card p{margin:9px 0}.machine-card small,.machine-note{color:#697782}
+.machine-readings{display:flex;gap:14px;margin-top:12px}.machine-readings span{display:grid;color:#697782}.machine-readings b{font-size:20px;color:#253442}
+.machine-actions button,.project-pack-actions button{min-height:36px}
+.machine-file-state{color:#697782}
+.machine-progress{height:7px;background:#e8edf0;border-radius:5px;overflow:hidden}
+.machine-progress span{height:100%;display:block;background:#4b9b72;transition:width .2s}
+.machine-hint{padding:10px;border-left:3px solid #c27a37;background:#fff8ef}
+.project-pack{border:1px solid #d2dce3;border-radius:8px;padding:10px;margin-top:12px}
+.project-pack>summary{font-weight:700;cursor:pointer}.project-pack-facts{display:flex;gap:6px;flex-wrap:wrap}
+.project-pack-facts span{background:#eef3f6;border-radius:5px;padding:5px 8px;font-size:12px}
+@media(max-width:700px){.machine-grid{grid-template-columns:1fr}.machine-status{flex-wrap:wrap}.machine-status span:last-child{margin-left:0;width:100%}}
+
+.app-version{min-height:28px;padding:3px 8px;border-radius:999px;font-size:11px;color:#556775;background:#f6f8fa}
+.app-version[data-state=current]{color:#276749}
+.app-version[data-state=stale]{font-weight:700;color:#8a4d00;background:#fff1db;border-color:#dca35b}
+.app-version[data-state=unknown]{color:#687782}
+.precision-touch-settings{margin-top:12px;padding:10px;border:1px solid #d7dfe5;border-radius:8px;background:#fff}
+.precision-touch-settings>p{font-size:12px;color:#687782;margin:5px 0 8px}
+.precision-touch-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.precision-touch-row select{min-height:36px}
 </style>
 </head><body><main>
 <header><strong>CAD &amp; PCB engines</strong><button id="portableOpen">Open file</button><input id="portableFile" type="file" accept=".stl,.step,.stp,.json" hidden><a href="#repository" onclick="document.getElementById('repoPanel').open=true">GitHub files</a></header>
@@ -358,7 +390,7 @@ body.geometry-app > main {display:none!important}
 const {add,sub,mul,dot,cross,norm,normal,triangles,rayHit}=root.Geometry;
 class Viewport{
  constructor(canvas,onPick,onStatus){
-  this.canvas=canvas;this.pick=onPick;this.status=onStatus;this.yaw=.85;this.pitch=.55;this.distance=65;this.target=[0,0,0];this.mesh=null;this.face=null;this.points=new Map();this.frame=0;this.navigation="trackpad";this.keymap="blender";this.orthographic=false;this.appearance="fusion";this.selected=true;this.visible=true;this.gridVisible=true;this.dragMode="orbit";
+  this.canvas=canvas;this.pick=onPick;this.status=onStatus;this.yaw=.85;this.pitch=.55;this.distance=65;this.target=[0,0,0];this.mesh=null;this.face=null;this.points=new Map();this.frame=0;this.navigation="trackpad";this.keymap="blender";this.orthographic=false;this.appearance="fusion";this.selected=true;this.visible=true;this.gridVisible=true;this.dragMode="orbit";this.precisionTouch=false;this.precisionSpeed=.5;this.precisionDragLock=false;this.precisionCursor=null;this.precisionCursorEl=null;
   const g=this.gl=canvas.getContext('webgl',{antialias:true,alpha:false});
   if(!g)throw Error('WebGL unavailable');
   const shader=(type,src)=>{let s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s));return s};
@@ -383,13 +415,34 @@ class Viewport{
   const xy=e=>[e.clientX,e.clientY];
   canvas.addEventListener('pointerdown',e=>{
    e.preventDefault();canvas.setPointerCapture(e.pointerId);
-   this.points.set(e.pointerId,{xy:xy(e),start:xy(e),button:e.button,type:e.pointerType,moved:false});
+   const start=this.precisionTouch&&e.pointerType==='touch'?this.ensurePrecisionCursor():xy(e);
+   this.points.set(e.pointerId,{xy:xy(e),start,button:e.button,type:e.pointerType,moved:false,precision:this.precisionTouch&&e.pointerType==='touch'});
    if(this.points.size>1)for(const p of this.points.values())p.moved=true;
   });
   canvas.addEventListener('pointermove',e=>{
    const p=this.points.get(e.pointerId);if(!p)return;
    const old=p.xy,now=xy(e),dx=now[0]-old[0],dy=now[1]-old[1];
    const other=[...this.points.entries()].find(([id])=>id!==e.pointerId)?.[1];
+   if(p.precision&&!other){
+    const before=this.precisionCursor?{...this.precisionCursor}:this.ensurePrecisionCursor();
+    const rect=this.canvas.getBoundingClientRect(),speed=this.precisionSpeed;
+    this.precisionCursor={x:Math.max(rect.left+6,Math.min(rect.right-6,before.x+dx*speed)),
+      y:Math.max(rect.top+6,Math.min(rect.bottom-6,before.y+dy*speed))};
+    this.paintPrecisionCursor();
+    const moved=Math.hypot(this.precisionCursor.x-p.start[0],this.precisionCursor.y-p.start[1])>3;
+    if(this.precisionDragLock&&moved){
+     p.moved=true;
+     if(this.dragMode==='select'){
+      if(!this.selectionBox){this.selectionBox=document.createElement('div');Object.assign(this.selectionBox.style,{position:'fixed',pointerEvents:'none',zIndex:100,border:'1px solid #619cf2',background:'#619cf22b'});document.body.append(this.selectionBox);}
+      Object.assign(this.selectionBox.style,{left:Math.min(p.start[0],this.precisionCursor.x)+'px',top:Math.min(p.start[1],this.precisionCursor.y)+'px',width:Math.abs(this.precisionCursor.x-p.start[0])+'px',height:Math.abs(this.precisionCursor.y-p.start[1])+'px'});
+     }else{
+      const sx=dx*speed,sy=dy*speed;
+      const pan=this.dragMode==='pan';
+      if(this.dragMode==='zoom')this.zoom(Math.exp(sy*.012));else if(pan)this.pan(sx,sy);else this.orbit(sx,sy);
+     }
+    }else if(moved)p.moved=true;
+    p.xy=now;this.drawSoon();return;
+   }
    if(other&&p.type==='touch'){
     // Move the midpoint and adjust the distance independently.
     this.pan(dx/2,dy/2);
@@ -412,10 +465,11 @@ class Viewport{
   });
   const end=e=>{
    const p=this.points.get(e.pointerId);
+   const endPoint=p?.precision&&this.precisionCursor?[this.precisionCursor.x,this.precisionCursor.y]:[e.clientX,e.clientY];
    if(this.selectionBox){
-    if(p&&e.type==='pointerup'){let hit=null;for(let i=0;i<=4&&hit===null;i++)for(let j=0;j<=4&&hit===null;j++)hit=this.hit(p.start[0]+(e.clientX-p.start[0])*i/4,p.start[1]+(e.clientY-p.start[1])*j/4);this.pick(hit);}
+    if(p&&e.type==='pointerup'){let hit=null;for(let i=0;i<=4&&hit===null;i++)for(let j=0;j<=4&&hit===null;j++)hit=this.hit(p.start[0]+(endPoint[0]-p.start[0])*i/4,p.start[1]+(endPoint[1]-p.start[1])*j/4);this.pick(hit);}
     this.selectionBox.remove();this.selectionBox=null;
-   }else if(p&&!p.moved&&p.button===0&&e.type==='pointerup')this.pick(this.hit(e.clientX,e.clientY));
+   }else if(p&&!p.moved&&p.button===0&&e.type==='pointerup')this.pick(this.hit(endPoint[0],endPoint[1]));
    this.points.delete(e.pointerId);
   };
   canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
@@ -469,6 +523,33 @@ class Viewport{
  setNavigation({navigation=this.navigation,keymap=this.keymap}={}){
   this.navigation=navigation;this.keymap=keymap;
  }
+ ensurePrecisionCursor(){
+  if(!this.precisionCursor){const r=this.canvas.getBoundingClientRect();this.precisionCursor={x:r.left+r.width/2,y:r.top+r.height/2};}
+  return [this.precisionCursor.x,this.precisionCursor.y];
+ }
+ paintPrecisionCursor(){
+  if(!this.precisionTouch||!this.precisionCursor)return;
+  if(!this.precisionCursorEl){
+   const e=this.precisionCursorEl=document.createElement('div');
+   e.setAttribute('aria-hidden','true');
+   e.style.cssText='position:fixed;width:20px;height:20px;border:1.5px solid #00a36c;border-radius:50%;transform:translate(-50%,-50%);z-index:10000;pointer-events:none;box-shadow:0 0 0 2px #fff9,0 1px 5px #0008';
+   const center=document.createElement('i');center.style.cssText='position:absolute;width:4px;height:4px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#00a36c';
+   e.append(center);document.body.append(e);
+  }
+  Object.assign(this.precisionCursorEl.style,{left:this.precisionCursor.x+'px',top:this.precisionCursor.y+'px'});
+ }
+ setPrecisionTouch(on){
+  this.precisionTouch=!!on;this.precisionDragLock=false;this.points.clear();
+  if(this.precisionTouch){this.ensurePrecisionCursor();this.paintPrecisionCursor();}
+  else{this.precisionCursor=null;this.precisionCursorEl?.remove();this.precisionCursorEl=null;this.selectionBox?.remove();this.selectionBox=null;}
+  this.drawSoon();return this.precisionTouch;
+ }
+ setPrecisionSpeed(speed){
+  const allowed=[.25,.5,.75,1];
+  if(!allowed.includes(Number(speed)))return this.precisionSpeed;
+  this.precisionSpeed=Number(speed);return this.precisionSpeed;
+ }
+ setPrecisionDragLock(on){this.precisionDragLock=!!on&&this.precisionTouch;return this.precisionDragLock;}
  camera(){let dir=[Math.cos(this.pitch)*Math.cos(this.yaw),Math.cos(this.pitch)*Math.sin(this.yaw),Math.sin(this.pitch)];
   let eye=add(this.target,mul(dir,this.distance)),forward=mul(dir,-1),right=norm(cross(forward,[0,0,1])),up=cross(right,forward);return {eye,forward,right,up};}
  upload(i,arr){let g=this.gl,b=new Float32Array(arr);g.bindBuffer(g.ARRAY_BUFFER,this.buffers[i]);g.bufferData(g.ARRAY_BUFFER,b,g.STATIC_DRAW);this.buffers[i].count=b.length/9;}
@@ -2306,6 +2387,7 @@ installWorkspaceBridge({
 function start(){
  const api=window.GeometryWorkspace;if(!api||document.getElementById('geometryShell'))return;
  const $=id=>document.getElementById(id);
+ const APP_VERSION='0.2.1';
  const paths={
   select:'<path d="M5 3l13 10-7 1-3 7z"/>',
   move:'<path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/>',
@@ -2352,7 +2434,7 @@ function start(){
  <aside class="side" id="side"><div class="outliner" id="outliner"></div><div class="properties" id="properties"></div></aside>
  <div class="timeline" id="timeline"></div>
  </div>
- <div class="statusbar line"><span id="statusHint"></span></div>
+ <div class="statusbar line"><span id="statusHint"></span><button type="button" id="appVersion" class="app-version" data-state="checking" title="Checking for updates">v</button></div>
  <div id="drawer" class="drawer" hidden><div class="bar"><strong class="grow" id="drawerTitle">Workspace</strong><button id="closeDrawer">Close</button></div><div id="drawerContent"></div></div>
  `;
  document.body.append(shell);document.body.classList.add('geometry-app');
@@ -2425,6 +2507,49 @@ function start(){
   $('drawerTitle').textContent={examples:'Examples',files:'GitHub repository',document:'Design document',settings:'Preferences',machine:'Shop floor'}[name]||'Workspace';
   drawer.hidden=false;closeMenu();
  }
+ const versionButton=$('appVersion');versionButton.textContent='v'+APP_VERSION;
+ const versionParts=s=>String(s||'0').split('.').map(x=>Number.parseInt(x,10)||0);
+ const compareVersions=(a,b)=>{const x=versionParts(a),y=versionParts(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)>(y[i]||0)?1:-1;}return 0;};
+ versionButton.onclick=()=>{if(versionButton.dataset.state==='stale')window.open('https://htmlpreview.github.io/?https://github.com/JadanPoll/-Research.Geometry_Compiler/blob/main/portable.html','_blank','noopener,noreferrer');};
+ async function checkAppVersion(){
+  try{
+   const response=await fetch('https://raw.githubusercontent.com/JadanPoll/-Research.Geometry_Compiler/main/package.json?fresh='+Date.now(),{cache:'no-store'});
+   if(!response.ok)throw Error('version manifest unavailable');
+   const latest=(await response.json()).version;
+   if(typeof latest!=='string'||!/^[0-9]+(?:\.[0-9]+)*$/.test(latest))throw Error('invalid version manifest');
+   const stale=compareVersions(latest,APP_VERSION)>0;
+   versionButton.dataset.state=stale?'stale':'current';
+   versionButton.textContent=stale?'Update · v'+latest:'v'+APP_VERSION;
+   versionButton.title=stale?'This page is v'+APP_VERSION+'. Open the latest GitHub-hosted portable page in a new tab.':'Geometry Compiler v'+APP_VERSION+' · current';
+   versionButton.setAttribute('aria-label',versionButton.title);
+  }catch{
+   versionButton.dataset.state='unknown';versionButton.title='Could not check for a newer version. Current page: v'+APP_VERSION;
+   versionButton.setAttribute('aria-label',versionButton.title);
+  }
+ }
+ checkAppVersion();
+ const precisionDetails=document.createElement('details');precisionDetails.className='precision-touch-settings';
+ const precisionSummary=document.createElement('summary');precisionSummary.textContent='Precision touch pointer';
+ const precisionHelp=document.createElement('p');precisionHelp.textContent='Move the cursor with one finger, then tap to pick. Drag lock turns the next touch into a slow drag. Two-finger pan and pinch stay unchanged.';
+ const precisionRow=document.createElement('div');precisionRow.className='precision-touch-row';
+ const precisionToggle=document.createElement('button');precisionToggle.type='button';precisionToggle.textContent='Off';precisionToggle.setAttribute('aria-pressed','false');
+ const precisionSpeed=document.createElement('select');precisionSpeed.setAttribute('aria-label','Precision cursor speed');
+ for(const [value,label] of [[.25,'0.25×'],[.5,'0.5×'],[.75,'0.75×'],[1,'1×']]){const option=document.createElement('option');option.value=value;option.textContent=label;precisionSpeed.append(option);}
+ precisionSpeed.value='.5';
+ const precisionDrag=document.createElement('button');precisionDrag.type='button';precisionDrag.textContent='Drag lock off';precisionDrag.disabled=true;precisionDrag.setAttribute('aria-pressed','false');
+ precisionRow.append(precisionToggle,precisionSpeed,precisionDrag);precisionDetails.append(precisionSummary,precisionHelp,precisionRow);
+ $('controlSettings')?.append(precisionDetails);
+ precisionToggle.onclick=()=>{
+  const view=api.view(),on=!(view?.precisionTouch);if(!view)return;
+  view.setPrecisionTouch(on);precisionToggle.textContent=on?'On':'Off';precisionToggle.setAttribute('aria-pressed',String(on));
+  precisionDrag.disabled=!on;if(!on){precisionDrag.textContent='Drag lock off';precisionDrag.setAttribute('aria-pressed','false');}
+  hint(on?'Precision touch enabled · tap to pick, drag lock for a slow drag':'Precision touch disabled · standard canvas gestures restored');
+ };
+ precisionSpeed.onchange=()=>api.view()?.setPrecisionSpeed(Number(precisionSpeed.value));
+ precisionDrag.onclick=()=>{
+  const view=api.view(),on=!(view?.precisionDragLock);if(!view)return;
+  view.setPrecisionDragLock(on);precisionDrag.textContent=on?'Drag lock on':'Drag lock off';precisionDrag.setAttribute('aria-pressed',String(on));
+ };
  $('closeDrawer').onclick=()=>drawer.hidden=true;
  function closeMenu(){if(menuOpen){menuOpen.remove();menuOpen=null;}}
  document.addEventListener('pointerdown',e=>{if(menuOpen&&!menuOpen.parentElement?.contains(e.target))closeMenu();});
