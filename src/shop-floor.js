@@ -98,6 +98,7 @@ const shell=document.createElement('section');shell.id='shopFloorExperience';she
 shell.innerHTML='<header class="shop-floor-top"><div><strong>SHOP FLOOR</strong><span id="shopLocation">Workshop overview</span></div><span class="shop-sim-tag">PRACTICE SCENE · NO MACHINE CONNECTED</span><button type="button" id="shopExit">Return to CAD</button></header><div class="shop-floor-grid"><div class="shop-scene"><canvas id="shopScene" aria-label="Interactive 3D workshop"></canvas><div class="shop-scene-tip">Tap a machine to approach · tap the floor to move · drag to look around</div><div class="shop-waypoints" aria-label="Workshop locations"></div></div><aside class="shop-controls"><div id="shopStationPanel"></div></aside></div>';
 document.body.append(shell);
 const $=id=>document.getElementById(id),waypoints=shell.querySelector('.shop-waypoints'),panel=$('shopStationPanel');
+const versionButton=$('appVersion'),versionHome=document.querySelector('#geometryShell .workspace-switch');
 let sceneView=null,active=null,moveFrame=0,moveToken=0;
 function uiButton(text,fn,cls){
  const b=document.createElement('button');b.type='button';b.className=cls||'';b.textContent=text;b.addEventListener('click',fn);return b;
@@ -263,9 +264,9 @@ function buildScene(){
 for(const id of Object.keys(stations)){
  const b=uiButton(stations[id].name,()=>approach(id));b.className='shop-waypoint';waypoints.append(b);
 }
-function close(){shell.hidden=true;if(moveFrame)cancelAnimationFrame(moveFrame);}
+function close(){shell.hidden=true;if(versionHome&&versionButton)versionHome.append(versionButton);if(moveFrame)cancelAnimationFrame(moveFrame);}
 function open(){
- shell.hidden=false;renderStation();requestAnimationFrame(()=>{buildScene();});
+ shell.hidden=false;if(versionButton)$('shopExit').before(versionButton);renderStation();requestAnimationFrame(()=>{buildScene();});
 }
 $('shopExit').addEventListener('click',close);
 window.GeometryShopFloor={open,close,stations};

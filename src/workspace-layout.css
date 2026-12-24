@@ -172,9 +172,9 @@ body.geometry-app > main {display:none!important}
 .project-pack-facts span{background:#eef3f6;border-radius:5px;padding:5px 8px;font-size:12px}
 .machine-note{color:#697782}
 
-.app-version{min-height:28px;padding:3px 8px;border-radius:999px;font-size:11px;color:#556775;background:#f6f8fa}
+.app-version{min-height:28px!important;padding:3px 9px;border:1px solid #c8d2d8!important;border-radius:999px!important;font-size:11px;font-weight:650;color:#556775;background:#f6f8fa!important;white-space:nowrap;box-shadow:0 1px 3px #0002}
 .app-version[data-state=current]{color:#276749}
-.app-version[data-state=stale]{font-weight:700;color:#8a4d00;background:#fff1db;border-color:#dca35b}
+.app-version[data-state=stale]{font-weight:700;color:#8a4d00;background:#fff1db!important;border-color:#dca35b!important}
 .app-version[data-state=unknown]{color:#687782}
 .precision-touch-settings{margin-top:12px;padding:10px;border:1px solid #d7dfe5;border-radius:8px;background:#fff}
 .precision-touch-settings>p{font-size:12px;color:#687782;margin:5px 0 8px}
@@ -230,7 +230,7 @@ body.geometry-app > main {display:none!important}
 .shop-temp-tile small{display:block;color:#aab6ba;font-size:9px}.shop-temp-tile strong{font-size:18px}.shop-temp-tile strong span{font-size:10px;color:#9fadb1}
 .shop-screen-job{margin-top:7px;padding:7px;background:#202b30;color:#c5d0d3}
 @media(max-width:760px){
- .shop-floor-top{gap:7px}.shop-sim-tag{display:none}
+ .shop-floor-top{gap:7px;flex-wrap:wrap}.shop-sim-tag{display:none}
  .shop-floor-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(240px,48vh) minmax(0,1fr)}
  .shop-controls{border-left:0;border-top:1px solid #364249}
  .shop-waypoints{max-width:calc(100% - 16px)}

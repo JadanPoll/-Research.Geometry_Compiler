@@ -4,7 +4,7 @@
 function start(){
  const api=window.GeometryWorkspace;if(!api||document.getElementById('geometryShell'))return;
  const $=id=>document.getElementById(id);
- const APP_VERSION='0.2.2';
+ const APP_VERSION='0.2.3';
  const paths={
   select:'<path d="M5 3l13 10-7 1-3 7z"/>',
   move:'<path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/>',
@@ -80,7 +80,7 @@ function start(){
   $('drawerTitle').textContent={examples:'Examples',files:'GitHub repository',document:'Design document',settings:'Preferences',machine:'Shop floor'}[name]||'Workspace';
   drawer.hidden=false;closeMenu();
  }
- const versionButton=$('appVersion');versionButton.textContent='v'+APP_VERSION;
+ const versionButton=$('appVersion');versionButton.textContent='v'+APP_VERSION;const versionHome=shell.querySelector('.workspace-switch');versionHome?.append(versionButton);
  const versionParts=s=>String(s||'0').split('.').map(x=>Number.parseInt(x,10)||0);
  const compareVersions=(a,b)=>{const x=versionParts(a),y=versionParts(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)>(y[i]||0)?1:-1;}return 0;};
  versionButton.onclick=()=>{if(versionButton.dataset.state==='stale')window.open('https://htmlpreview.github.io/?https://github.com/JadanPoll/-Research.Geometry_Compiler/blob/main/portable.html','_blank','noopener,noreferrer');};
