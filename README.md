@@ -2,6 +2,10 @@
 
 A browser engineering workspace for practicing mechanical CAD and PCB design on an iPad or desktop. The solid CAD and PCB engines are reusable independently of the interface.
 
+## Source of truth
+
+The browser entrypoints are generated from the source files. Edit the shell, workspace, and interaction modules; then run `npm run package:portable` to regenerate `portable.html` and the `engines.html` compatibility entry. The build keeps the interaction list, version badge, and launch path together and fails if a required shell insertion point is missing. Do not hand-edit the generated HTML.
+
 ## Start in the browser
 
 Open [portable.html](portable.html) through [GitHub HTML Preview](https://htmlpreview.github.io/?https://github.com/JadanPoll/-Research.Geometry_Compiler/blob/main/portable.html). This third-party preview service fetches the public HTML and runs it in your browser. Alternatively, download `portable.html` from GitHub and open it in a browser, or serve the repository through GitHub Pages. GitHub's normal file view displays HTML source.
