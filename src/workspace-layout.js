@@ -4,7 +4,7 @@
 function start(){
  const api=window.GeometryWorkspace;if(!api||document.getElementById('geometryShell'))return;
  const $=id=>document.getElementById(id);
- const APP_VERSION='0.2.3';
+ const APP_VERSION='0.2.4';
  const paths={
   select:'<path d="M5 3l13 10-7 1-3 7z"/>',
   move:'<path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/>',
