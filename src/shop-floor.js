@@ -2,6 +2,7 @@
 'use strict';
 if(window.GeometryShopFloor)return;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const mesh={vertices:[],faces:[],faceColors:[]},faceStation=[];
 const C={
  floor:[.29,.34,.36],wall:[.45,.49,.5],line:[.17,.2,.21],wood:[.56,.31,.14],
@@ -51,6 +52,8 @@ addBox(-4.21,-2.38,1.34,.045,.16,1.08,C.orange,'bandsaw');
 addBox(-4.96,-2.53,2.65,.88,.36,.18,C.dark,'bandsaw');
 addBox(-3.98,-1.99,1.84,.38,.06,.42,C.dark,'bandsaw');
 addDiskY(-3.78,-2.0,2.05,.12,.08,C.red,'bandsaw');
+addBox(-3.9,-2.29,1.02,.13,.35,.5,C.dark,'bandsaw');
+addBox(-3.77,-2.25,1.08,.025,.27,.38,C.glass,'bandsaw');
 // Assembly bench station
 addBox(-1.7,1.15,.96,3.5,1.35,.2,C.wood,'bench');
 for(const [x,y] of [[-1.5,1.3],[1.45,1.3],[-1.5,2.25],[1.45,2.25]])addBox(x,y,0,.18,.18,.96,C.dark,'bench');
@@ -95,10 +98,21 @@ const state={
  bench:{clamped:false,measurement:20}
 };
 const shell=document.createElement('section');shell.id='shopFloorExperience';shell.className='shop-floor-experience';shell.hidden=true;
-const shopSceneHTML='<header class="shop-floor-top"><div><strong>SHOP FLOOR</strong><span id="shopLocation">Workshop overview</span></div><span class="shop-sim-tag">PRACTICE SCENE · NO MACHINE CONNECTED</span><button type="button" data-open-diagnostics>Diagnostics</button><button type="button" id="shopExit">Return to CAD</button></header><div class="shop-floor-grid"><div class="shop-scene"><canvas id="shopScene" aria-label="Interactive 3D workshop"></canvas><div class="shop-scene-tip">Tap a machine to approach · tap the floor to move · drag to look around</div></div><aside class="shop-controls"><div id="shopStationPanel"></div></aside></div>';
+const shopSceneHTML='<header class="shop-floor-top"><div><strong>SHOP FLOOR</strong><span id="shopLocation">Workshop overview</span></div><span class="shop-sim-tag">PRACTICE SCENE · NO MACHINE CONNECTED</span><button type="button" data-open-diagnostics>Diagnostics</button><button type="button" id="shopExit">Return to CAD</button></header><div class="shop-floor-grid"><div class="shop-scene"><canvas id="shopScene" aria-label="Interactive 3D workshop"></canvas><div class="shop-world-panels" id="shopWorldPanels" aria-hidden="true"></div><div class="shop-scene-tip">Tap a machine to approach · tap the floor to move · drag to look around</div></div><aside class="shop-controls"><div id="shopStationPanel"></div></aside></div>';
 shell.innerHTML=shopSceneHTML;
 document.body.append(shell);
-const $=id=>document.getElementById(id),panel=$('shopStationPanel');
+const $=id=>document.getElementById(id),panel=$('shopStationPanel'),screenLayer=$('shopWorldPanels');
+const worldScreens={
+ bandsaw:{size:[160,220],normal:[1,0,0],corners:[[-3.745,-2.25,1.08],[-3.745,-1.98,1.08],[-3.745,-1.98,1.46],[-3.745,-2.25,1.46]]},
+ printer:{size:[160,224],normal:[1,0,0],corners:[[4.285,-2.32,1.44],[4.285,-2.02,1.44],[4.285,-2.02,1.02],[4.285,-2.32,1.02]]},
+ laser:{size:[180,216],normal:[1,0,0],corners:[[4.49,1.82,1.06],[4.49,2.07,1.06],[4.49,2.07,.76],[4.49,1.82,.76]]}
+};
+for(const [id,spec] of Object.entries(worldScreens)){
+ const face=document.createElement('div');face.className='shop-world-screen';face.hidden=true;face.dataset.station=id;
+ face.style.width=spec.size[0]+'px';face.style.height=spec.size[1]+'px';
+ face.innerHTML='<div class="shop-world-screen-head"><span class="shop-world-screen-led"></span><strong></strong><small></small></div><div class="shop-world-screen-lines"></div><div class="shop-world-screen-foot"></div>';
+ screenLayer.append(face);spec.element=face;
+}
 const versionButton=$('appVersion'),versionHome=document.querySelector('#geometryShell .workspace-switch');
 let sceneView=null,active=null,moveFrame=0,moveToken=0;
 function uiButton(text,fn,cls){
@@ -114,7 +128,7 @@ function approach(id){
   if(token!==moveToken)return;
   const t=clamp((now-start)/520,0,1),e=t*t*(3-2*t);
   sceneView.target=from.map((v,i)=>v+(to[i]-v)*e);
-  sceneView.distance=fromDistance+(toDistance-fromDistance)*e;sceneView.drawSoon();
+  sceneView.distance=fromDistance+(toDistance-fromDistance)*e;sceneView.drawSoon();scheduleWorldDisplayPosition();
   if(t<1)moveFrame=requestAnimationFrame(step);else moveFrame=0;
  };
  moveFrame=requestAnimationFrame(step);
@@ -129,7 +143,7 @@ function walk(point){
  const step=now=>{
   if(token!==moveToken)return;const t=clamp((now-start)/duration,0,1),e=t*t*(3-2*t);
   sceneView.target=from.map((v,i)=>v+(target[i]-v)*e);
-  sceneView.distance=18+(fromDistance-18)*(1-e);sceneView.drawSoon();
+  sceneView.distance=18+(fromDistance-18)*(1-e);sceneView.drawSoon();scheduleWorldDisplayPosition();
   if(t<1)moveFrame=requestAnimationFrame(step);else moveFrame=0;
  };
  moveFrame=requestAnimationFrame(step);
@@ -165,6 +179,80 @@ function card(title,content){const c=document.createElement('section');c.classNa
 function setPanelStatus(text,good=false){
  const node=panel.querySelector('.shop-panel-status');if(node){node.textContent=text;node.classList.toggle('ready',good);}
 }
+
+function makeWorldDisplay(id,title,lines,footer,ready=false){
+ const spec=worldScreens[id];if(!spec)return;
+ const element=spec.element;const heading=element.querySelector('.shop-world-screen-head strong');
+ const label=element.querySelector('.shop-world-screen-head small'),rows=element.querySelector('.shop-world-screen-lines');
+ heading.textContent=title;label.textContent=active===id?'LIVE':'IDLE';
+ element.querySelector('.shop-world-screen-led').classList.toggle('ready',ready);
+ rows.replaceChildren();
+ for(const [key,value] of lines){
+  const row=document.createElement('div');row.className='shop-world-screen-row';
+  const name=document.createElement('span');name.textContent=key;
+  const reading=document.createElement('b');reading.textContent=String(value);
+  row.append(name,reading);rows.append(row);
+ }
+ element.querySelector('.shop-world-screen-foot').textContent=footer;
+}
+function updateWorldDisplayContent(){
+ const b=state.bandsaw,printer=state.printer,laser=state.laser,bench=state.bench;
+ makeWorldDisplay('bandsaw','BANDSAW · SETUP',[
+  ['FENCE',b.fence+' mm'],['CLAMP',b.clamp?'SECURED':'OPEN'],['EXTRACTION',b.extraction?'ON':'OFF'],['BLADE POWER',b.power?'ON':'OFF']
+ ],b.estop?'EMERGENCY STOP':b.fence===35&&b.clamp&&b.extraction?'READY':'SETUP REQUIRED',b.fence===35&&b.clamp&&b.extraction&&!b.estop);
+ makeWorldDisplay('printer','KLIPPER · MAINSAIL',[
+  ['HOTEND',printer.preheat?'205 °C':'22 °C'],['BED',printer.preheat?'60 °C':'22 °C'],['AXES',printer.homed?'HOMED':'NOT HOMED'],['FILE',printer.queued?'enclosure.stl':'NO FILE']
+ ],printer.preheat&&printer.homed&&printer.queued?'READY · NO G-CODE':'JOB NOT READY',printer.preheat&&printer.homed&&printer.queued);
+ makeWorldDisplay('laser','GRBL · WORKCELL',[
+  ['LID',laser.lid?'CLOSED':'OPEN'],['EXTRACTION',laser.extraction?'ON':'OFF'],['FOCUS',laser.focus+' mm'],['FRAME',laser.framed?'CHECKED':'NOT CHECKED']
+ ],laser.framed?'FRAME CHECKED · LASER INACTIVE':'SETUP REQUIRED',laser.framed);
+ const benchFit=bench.measurement>=40&&bench.measurement<=46&&bench.clamped;
+ makeWorldDisplay('bench','MEASURE · FIT',[
+  ['CALIPER',bench.measurement+' mm'],['CLAMP',bench.clamped?'SECURED':'OPEN'],['CAVITY','46 mm'],['FIT',benchFit?'MATCH':'ADJUST']
+ ],benchFit?'FIT CHECK READY':'CHECK MEASUREMENT',benchFit);
+}
+function projectWorldPoint(point,camera,rect){
+ const relative=point.map((value,i)=>value-camera.eye[i]),depth=dot3(relative,camera.forward);
+ if(depth<=.001)return null;
+ const aspect=rect.width/Math.max(1,rect.height);
+ return {x:rect.width/2+(dot3(relative,camera.right)*2.1/aspect/depth)*rect.width/2,
+  y:rect.height/2-(dot3(relative,camera.up)*2.1/depth)*rect.height/2};
+}
+function solveScreenTransform(width,height,quad){
+ const from=[[0,0],[width,0],[width,height],[0,height]],matrix=[];
+ for(let i=0;i<4;i++){
+  const [x,y]=from[i],{x:u,y:v}=quad[i];
+  matrix.push([x,y,1,0,0,0,-u*x,-u*y,u]);
+  matrix.push([0,0,0,x,y,1,-v*x,-v*y,v]);
+ }
+ for(let col=0;col<8;col++){
+  let pivot=col;
+  for(let row=col+1;row<8;row++)if(Math.abs(matrix[row][col])>Math.abs(matrix[pivot][col]))pivot=row;
+  if(Math.abs(matrix[pivot][col])<1e-9)return null;
+  [matrix[col],matrix[pivot]]=[matrix[pivot],matrix[col]];
+  const divisor=matrix[col][col];for(let j=col;j<=8;j++)matrix[col][j]/=divisor;
+  for(let row=0;row<8;row++)if(row!==col){
+   const factor=matrix[row][col];for(let j=col;j<=8;j++)matrix[row][j]-=factor*matrix[col][j];
+  }
+ }
+ const h=matrix.map(row=>row[8]);
+ return 'matrix3d('+[h[0],h[3],0,h[6],h[1],h[4],0,h[7],0,0,1,0,h[2],h[5],0,1].join(',')+')';
+}
+function positionWorldDisplay(){
+ for(const [id,spec] of Object.entries(worldScreens))spec.element.hidden=!sceneView||active!==id;
+ if(!sceneView||!active||!worldScreens[active])return;
+ const spec=worldScreens[active],camera=sceneView.camera(),center=spec.corners.reduce((sum,p)=>sum.map((v,i)=>v+p[i]/4),[0,0,0]);
+ const toEye=camera.eye.map((v,i)=>v-center[i]);
+ if(dot3(toEye,spec.normal)<=0){spec.element.hidden=true;return;}
+ const rect=$('shopScene').getBoundingClientRect(),quad=spec.corners.map(point=>projectWorldPoint(point,camera,rect));
+ if(quad.some(point=>!point)){spec.element.hidden=true;return;}
+ const transform=solveScreenTransform(spec.size[0],spec.size[1],quad);
+ if(!transform){spec.element.hidden=true;return;}
+ spec.element.hidden=false;spec.element.style.transform=transform;
+}
+function syncWorldDisplays(){updateWorldDisplayContent();positionWorldDisplay();}
+function scheduleWorldDisplayPosition(){requestAnimationFrame(positionWorldDisplay);}
+
 function renderStation(){
  panel.replaceChildren();
  if(!active){
@@ -172,13 +260,14 @@ function renderStation(){
   const p=document.createElement('p');p.textContent='Tap a machine to walk up to it. Tap open floor to move, and drag to look around.';
   
   panel.append(h,p,card('Current project',makeProjectLink()));
-  return;
+  syncWorldDisplays();return;
  }
  const s=stations[active],title=document.createElement('h2');title.textContent=s.name;
  const subtitle=document.createElement('p');subtitle.className='shop-machine-subtitle';subtitle.textContent=s.subtitle;
  const badge=document.createElement('span');badge.className='shop-live-badge';badge.textContent='LOCAL SIM';
  panel.append(title,subtitle,badge);
  if(active==='bandsaw')renderBandsaw();else if(active==='printer')renderPrinter();else if(active==='laser')renderLaser();else renderBench();
+ syncWorldDisplays();
 }
 function makeProjectLink(){
  const box=document.createElement('div');box.className='shop-project-link';
@@ -201,7 +290,7 @@ function renderBandsaw(){
  function refresh(){
   task.replaceChildren();line(s.fence===35,'Set fence to 35 mm');line(s.clamp,'Secure the practice stock');line(s.extraction,'Enable dust extraction');
   power.disabled=!ready()&&!s.power;power.textContent=s.power?'Power on · simulated':'Power off';
-  setPanelStatus(s.estop?'Emergency stop engaged':ready()?'Setup ready for review':'Setup incomplete',ready()&&!s.estop);
+  setPanelStatus(s.estop?'Emergency stop engaged':ready()?'Setup ready for review':'Setup incomplete',ready()&&!s.estop);syncWorldDisplays();
  }
  wrap.append(intro,card('Machine controls',controls),card('Power & stop',row(power,stop)),card('Setup objective',task));
  const note=document.createElement('p');note.className='shop-panel-status';wrap.append(note);panel.append(wrap);refresh();
@@ -236,7 +325,7 @@ function renderLaser(){
  function ready(){return s.lid&&s.extraction&&s.focus===10;}
  function refresh(message){
   frame.disabled=!ready();status.textContent=message||(s.framed?'Frame preview recorded · no laser output':'Set lid, extraction and focus to enable framing.');
-  status.classList.toggle('ready',s.framed);
+  status.classList.toggle('ready',s.framed);syncWorldDisplays();
  }
  wrap.append(intro,card('Workcell controls',controls),card('Job controls',row(frame,stop)),status);panel.append(wrap);refresh();
 }
@@ -246,7 +335,7 @@ function renderBench(){
  const controls=document.createElement('div');controls.className='shop-control-bank';
  controls.append(makeDial('Caliper reading',0,60,s.measurement,' mm',v=>{s.measurement=v;refresh();}),makeSwitch('Bench clamp',s.clamped,v=>{s.clamped=v;refresh();}).element);
  const result=document.createElement('p');result.className='shop-panel-status';
- function refresh(){const ok=s.measurement>=40&&s.measurement<=46&&s.clamped;result.textContent=ok?'Fit check staged · inspect the 3 mm nominal clearance.':'Measure 40–46 mm and secure the practice blank.';result.classList.toggle('ready',ok);}
+ function refresh(){const ok=s.measurement>=40&&s.measurement<=46&&s.clamped;result.textContent=ok?'Fit check staged · inspect the 3 mm nominal clearance.':'Measure 40–46 mm and secure the practice blank.';result.classList.toggle('ready',ok);syncWorldDisplays();}
  wrap.append(intro,card('Bench tools',controls),card('Fit check',result));panel.append(wrap);refresh();
 }
 function row(...items){const d=document.createElement('div');d.className='shop-action-row';d.append(...items);return d;}
@@ -259,7 +348,10 @@ function buildScene(){
   },msg=>{const n=shell.querySelector('.shop-scene-tip');if(n)n.textContent=msg;});
   sceneView.setAppearance('fusion');sceneView.setGridVisible(false);sceneView.update(mesh,null);
   sceneView.yaw=.72;sceneView.pitch=.62;sceneView.distance=19;sceneView.target=[0,0,1.1];sceneView.dragMode='orbit';
+  for(const type of ['pointermove','pointerup','wheel'])canvas.addEventListener(type,scheduleWorldDisplayPosition,{passive:true});
+  window.addEventListener('resize',scheduleWorldDisplayPosition);
  }else sceneView.drawSoon();
+ syncWorldDisplays();
 }
 function close(){shell.hidden=true;if(versionHome&&versionButton)versionHome.append(versionButton);if(moveFrame)cancelAnimationFrame(moveFrame);}
 function open(){
