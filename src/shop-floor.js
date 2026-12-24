@@ -168,10 +168,10 @@ function setPanelStatus(text,good=false){
 function renderStation(){
  panel.replaceChildren();
  if(!active){
-  const h=document.createElement('h2');h.textContent='Move through the room';
-  const p=document.createElement('p');p.textContent='This workcell is a place, not a menu. Tap a machine or choose a floor waypoint; the camera glides to that station.';
-  const note=document.createElement('p');note.className='shop-room-instruction';note.textContent='The room is the navigation. Tap a machine to walk up to it; tap open floor to move through the shop.';
-  panel.append(h,p,note,card('Current project',makeProjectLink()));
+  const h=document.createElement('h2');h.textContent='Workshop overview';
+  const p=document.createElement('p');p.textContent='Tap a machine to walk up to it. Tap open floor to move, and drag to look around.';
+  
+  panel.append(h,p,card('Current project',makeProjectLink()));
   return;
  }
  const s=stations[active],title=document.createElement('h2');title.textContent=s.name;
