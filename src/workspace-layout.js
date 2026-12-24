@@ -83,14 +83,16 @@ function start(){
    const controls=document.createElement('section');controls.className='machine-card';controls.innerHTML='<strong>Print controls</strong>';
    const actions=document.createElement('div');actions.className='machine-actions';
    actions.append(machineButton(printerState.heated?'Cool down':'Preheat PLA',()=>{printerState.heated=!printerState.heated;renderMachine();}));
-   actions.append(machineButton(printerState.printing?(printerState.paused?'Resume':'Pause'):'Start practice job',()=>{
+   const printControl=machineButton(printerState.printing?(printerState.paused?'Resume':'Pause'):'Start practice job',()=>{
     if(!printerState.job){printerState.job='enclosure.stl';}
     if(!printerState.printing){printerState.printing=true;printerState.paused=false;}else printerState.paused=!printerState.paused;renderMachine();
-   }));
+   });
+   printControl.disabled=!printerState.heated&&!printerState.printing;
+   actions.append(printControl);
    actions.append(machineButton('Stop',()=>{printerState.printing=false;printerState.paused=false;renderMachine();}));
    controls.append(actions);
    const files=document.createElement('section');files.className='machine-card';files.innerHTML='<strong>Files</strong><p>Practice queue: enclosure.stl <span class="machine-file-state">'+(printerState.job?'· selected':'· example file')+'</span></p><small>Mock queue entry; no sliced G-code exists. Controls change practice state only.</small>';
-   const job=document.createElement('section');job.className='machine-card';job.innerHTML='<strong>Job monitor</strong><p>'+(printerState.printing?(printerState.paused?'Paused · 0%':'Printing · simulated 0%'):'Idle · no printer connected')+'</p><div class="machine-progress"><span style="width:'+(printerState.printing&&!printerState.paused?'18':'0')+'%"></span></div>';
+   const job=document.createElement('section');job.className='machine-card';job.innerHTML='<strong>Job monitor</strong><p>'+(printerState.printing?(printerState.paused?'Paused · 0%':'Printing · simulated 18%'):'Idle · no printer connected')+'</p><div class="machine-progress"><span style="width:'+(printerState.printing&&!printerState.paused?'18':'0')+'%"></span></div>';
    grid.append(temp,controls,files,job);machineSurface.append(status,grid);
   }else if(machineMode==='laser'){
    machineSurface.innerHTML='<div class="machine-status"><span class="machine-dot"></span><strong>Grbl laser</strong><span>Offline practice session</span></div><section class="machine-card"><strong>Laser job setup</strong><p>Material: <select aria-label="Material"><option>3 mm plywood</option><option>Cardboard</option><option>Acrylic</option></select></p><p>Operation: <select aria-label="Laser operation"><option>Engrave then cut</option><option>Engrave only</option><option>Cut only</option></select></p><div class="machine-actions"></div><small>Practice the material, focus, origin, framing, and job-review sequence. No CAM or laser output is generated.</small></section>';
