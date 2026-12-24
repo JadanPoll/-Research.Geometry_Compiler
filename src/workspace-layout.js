@@ -4,7 +4,7 @@
 function start(){
  const api=window.GeometryWorkspace;if(!api||document.getElementById('geometryShell'))return;
  const $=id=>document.getElementById(id);
- const APP_VERSION='0.2.4';
+ const APP_VERSION='0.2.5';
  const paths={
   select:'<path d="M5 3l13 10-7 1-3 7z"/>',
   move:'<path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/>',
@@ -51,7 +51,7 @@ function start(){
  <aside class="side" id="side"><div class="outliner" id="outliner"></div><div class="properties" id="properties"></div></aside>
  <div class="timeline" id="timeline"></div>
  </div>
- <div class="statusbar line"><span id="statusHint"></span><button type="button" id="appVersion" class="app-version" data-state="checking" title="Checking for updates">v</button></div>
+ <div class="statusbar line"><span id="statusHint"></span></div>
  <div id="drawer" class="drawer" hidden><div class="bar"><strong class="grow" id="drawerTitle">Workspace</strong><button id="closeDrawer">Close</button></div><div id="drawerContent"></div></div>
  `;
  document.body.append(shell);document.body.classList.add('geometry-app');
