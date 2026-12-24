@@ -95,9 +95,10 @@ const state={
  bench:{clamped:false,measurement:20}
 };
 const shell=document.createElement('section');shell.id='shopFloorExperience';shell.className='shop-floor-experience';shell.hidden=true;
-shell.innerHTML='<header class="shop-floor-top"><div><strong>SHOP FLOOR</strong><span id="shopLocation">Workshop overview</span></div><span class="shop-sim-tag">PRACTICE SCENE · NO MACHINE CONNECTED</span><button type="button" id="shopExit">Return to CAD</button></header><div class="shop-floor-grid"><div class="shop-scene"><canvas id="shopScene" aria-label="Interactive 3D workshop"></canvas><div class="shop-scene-tip">Tap a machine to approach · tap the floor to move · drag to look around</div><div class="shop-waypoints" aria-label="Workshop locations"></div></div><aside class="shop-controls"><div id="shopStationPanel"></div></aside></div>';
+const shopSceneHTML='<header class="shop-floor-top"><div><strong>SHOP FLOOR</strong><span id="shopLocation">Workshop overview</span></div><span class="shop-sim-tag">PRACTICE SCENE · NO MACHINE CONNECTED</span><button type="button" id="shopExit">Return to CAD</button></header><div class="shop-floor-grid"><div class="shop-scene"><canvas id="shopScene" aria-label="Interactive 3D workshop"></canvas><div class="shop-scene-tip">Tap a machine to approach · tap the floor to move · drag to look around</div></div><aside class="shop-controls"><div id="shopStationPanel"></div></aside></div>';
+shell.innerHTML=shopSceneHTML;
 document.body.append(shell);
-const $=id=>document.getElementById(id),waypoints=shell.querySelector('.shop-waypoints'),panel=$('shopStationPanel');
+const $=id=>document.getElementById(id),panel=$('shopStationPanel');
 const versionButton=$('appVersion'),versionHome=document.querySelector('#geometryShell .workspace-switch');
 let sceneView=null,active=null,moveFrame=0,moveToken=0;
 function uiButton(text,fn,cls){
@@ -169,9 +170,8 @@ function renderStation(){
  if(!active){
   const h=document.createElement('h2');h.textContent='Move through the room';
   const p=document.createElement('p');p.textContent='This workcell is a place, not a menu. Tap a machine or choose a floor waypoint; the camera glides to that station.';
-  const map=document.createElement('div');map.className='shop-room-map';
-  for(const id of Object.keys(stations)){const b=uiButton(stations[id].name,()=>approach(id));map.append(b);}
-  panel.append(h,p,card('Current project',makeProjectLink()),map);
+  const note=document.createElement('p');note.className='shop-room-instruction';note.textContent='The room is the navigation. Tap a machine to walk up to it; tap open floor to move through the shop.';
+  panel.append(h,p,note,card('Current project',makeProjectLink()));
   return;
  }
  const s=stations[active],title=document.createElement('h2');title.textContent=s.name;
@@ -260,9 +260,6 @@ function buildScene(){
   sceneView.setAppearance('fusion');sceneView.setGridVisible(false);sceneView.update(mesh,null);
   sceneView.yaw=.72;sceneView.pitch=.62;sceneView.distance=19;sceneView.target=[0,0,1.1];sceneView.dragMode='orbit';
  }else sceneView.drawSoon();
-}
-for(const id of Object.keys(stations)){
- const b=uiButton(stations[id].name,()=>approach(id));b.className='shop-waypoint';waypoints.append(b);
 }
 function close(){shell.hidden=true;if(versionHome&&versionButton)versionHome.append(versionButton);if(moveFrame)cancelAnimationFrame(moveFrame);}
 function open(){
