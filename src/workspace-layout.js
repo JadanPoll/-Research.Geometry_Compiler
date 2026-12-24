@@ -102,6 +102,7 @@ function start(){
    if(!current&&remotePreview)location.replace(pinnedPage(latest));
   }catch{
    versionButton.dataset.state='unknown';
+   versionButton.textContent='v'+APP_VERSION+' · update check unavailable';
    versionButton.title='Could not check GitHub for the latest commit. Current build: v'+APP_VERSION+(buildCommit?' · '+buildCommit.slice(0,7):'');
    versionButton.setAttribute('aria-label',versionButton.title);
   }
