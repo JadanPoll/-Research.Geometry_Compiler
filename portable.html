@@ -3770,6 +3770,32 @@ function setPanelStatus(text,good=false){
  const node=panel.querySelector('.shop-panel-status');if(node){node.textContent=text;node.classList.toggle('ready',good);}
 }
 
+function activeCadMesh(){
+ const snapshot=window.GeometryWorkspace?.snapshot();
+ const candidate=snapshot?.mode==='cad'?snapshot.mesh:null;
+ return candidate?.vertices?.length&&candidate?.faces?.length?candidate:null;
+}
+function sceneWithCadPreview(){
+ const source=activeCadMesh();if(!source)return mesh;
+ const bounds=source.vertices.reduce((b,p)=>({
+  min:b.min.map((v,i)=>Math.min(v,p[i])),max:b.max.map((v,i)=>Math.max(v,p[i]))
+ }),{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]});
+ if(!bounds.min.every(Number.isFinite)||!bounds.max.every(Number.isFinite))return mesh;
+ const mmToScene=1.42/220,center=[0,1].map(i=>(bounds.min[i]+bounds.max[i])/2);
+ const bed=[3.23,-1.67,.86],offset=mesh.vertices.length;
+ const combined={vertices:mesh.vertices.slice(),faces:mesh.faces.slice(),faceColors:mesh.faceColors.slice()};
+ for(const p of source.vertices)combined.vertices.push([
+  bed[0]+(p[0]-center[0])*mmToScene,
+  bed[1]+(p[1]-center[1])*mmToScene,
+  bed[2]+(p[2]-bounds.min[2])*mmToScene
+ ]);
+ for(let i=0;i<source.faces.length;i++){
+  combined.faces.push(source.faces[i].map(index=>offset+index));
+  const color=source.faceColors?.[i];
+  combined.faceColors.push(Array.isArray(color)&&color.length>=3?color:C.orange);
+ }
+ return combined;
+}
 function makeWorldDisplay(id,title,lines,footer,ready=false){
  const spec=worldScreens[id];if(!spec)return;
  const element=spec.element;const heading=element.querySelector('.shop-world-screen-head strong');
@@ -3786,12 +3812,12 @@ function makeWorldDisplay(id,title,lines,footer,ready=false){
  element.querySelector('.shop-world-screen-foot').textContent=footer;
 }
 function updateWorldDisplayContent(){
- const b=state.bandsaw,printer=state.printer,laser=state.laser,bench=state.bench;
+ const b=state.bandsaw,printer=state.printer,laser=state.laser,bench=state.bench,hasCad=!!activeCadMesh();
  makeWorldDisplay('bandsaw','BANDSAW · SETUP',[
   ['FENCE',b.fence+' mm'],['CLAMP',b.clamp?'SECURED':'OPEN'],['EXTRACTION',b.extraction?'ON':'OFF'],['BLADE POWER',b.power?'ON':'OFF']
  ],b.estop?'EMERGENCY STOP':b.fence===35&&b.clamp&&b.extraction?'READY':'SETUP REQUIRED',b.fence===35&&b.clamp&&b.extraction&&!b.estop);
  makeWorldDisplay('printer','KLIPPER · MAINSAIL',[
-  ['HOTEND',printer.preheat?'205 °C':'22 °C'],['BED',printer.preheat?'60 °C':'22 °C'],['AXES',printer.homed?'HOMED':'NOT HOMED'],['FILE',printer.queued?'enclosure.stl':'NO FILE']
+  ['HOTEND',printer.preheat?'205 °C':'22 °C'],['BED',printer.preheat?'60 °C':'22 °C'],['AXES',printer.homed?'HOMED':'NOT HOMED'],['FILE',hasCad?'CAD PREVIEW · UNSLICED':printer.queued?'enclosure.stl':'NO FILE']
  ],printer.preheat&&printer.homed&&printer.queued?'READY · NO G-CODE':'JOB NOT READY',printer.preheat&&printer.homed&&printer.queued);
  makeWorldDisplay('laser','GRBL · WORKCELL',[
   ['LID',laser.lid?'CLOSED':'OPEN'],['EXTRACTION',laser.extraction?'ON':'OFF'],['FOCUS',laser.focus+' mm'],['FRAME',laser.framed?'CHECKED':'NOT CHECKED']
@@ -3891,7 +3917,7 @@ function renderPrinter(){
  screen.innerHTML='<div class="shop-screen-head"><strong>MAINSAIL</strong><span>Voron · Klipper</span></div><div class="shop-temp-row"></div><div class="shop-screen-job"></div>';
  const temps=screen.querySelector('.shop-temp-row');temps.append(tempTile('HOTEND',s.preheat?'205':'22','°C'),tempTile('BED',s.preheat?'60':'22','°C'));
  const job=screen.querySelector('.shop-screen-job');job.textContent=s.queued?'enclosure.stl · selected · needs slicing':'Files · no sliced G-code available';
- const intro=document.createElement('p');intro.textContent='Machine workflow puzzle · prepare the printer and inspect the file state before a job.';
+ const intro=document.createElement('p');intro.textContent=activeCadMesh()?'The active CAD mesh is shown on the build plate at millimetre scale. Slicing to G-code is not implemented.':'Open or generate a CAD model to see it on the build plate. Slicing to G-code is not implemented.';
  const controls=document.createElement('div');controls.className='shop-control-bank';
  controls.append(uiButton(s.preheat?'Cool down':'Preheat PLA',()=>{s.preheat=!s.preheat;renderStation();},'shop-control-button'));
  controls.append(uiButton(s.homed?'Homed':'Home axes',()=>{s.homed=true;renderStation();},'shop-control-button'));
@@ -3936,13 +3962,18 @@ function buildScene(){
    const id=faceStation[face];if(id){approach(id);return;}
    if(hit?.point)walk(hit.point);
   },msg=>{const n=shell.querySelector('.shop-scene-tip');if(n)n.textContent=msg;});
-  sceneView.setAppearance('fusion');sceneView.setGridVisible(false);sceneView.update(mesh,null);
+  sceneView.setAppearance('fusion');sceneView.setGridVisible(false);
   sceneView.yaw=.72;sceneView.pitch=.62;sceneView.distance=19;sceneView.target=[0,0,1.1];sceneView.dragMode='orbit';
   for(const type of ['pointermove','pointerup','wheel'])canvas.addEventListener(type,scheduleWorldDisplayPosition,{passive:true});
   window.addEventListener('resize',scheduleWorldDisplayPosition);
  }else sceneView.drawSoon();
+ sceneView.update(sceneWithCadPreview(),null);
  syncWorldDisplays();
 }
+window.addEventListener('geometry-workspace-change',()=>{
+ if(!sceneView)return;
+ sceneView.update(sceneWithCadPreview(),null);sceneView.drawSoon();updateWorldDisplayContent();
+});
 function close(){shell.hidden=true;if(versionHome&&versionButton)versionHome.append(versionButton);if(moveFrame)cancelAnimationFrame(moveFrame);}
 function open(){
  shell.hidden=false;if(versionButton)$('shopExit').before(versionButton);renderStation();requestAnimationFrame(()=>{buildScene();});
@@ -5140,6 +5171,32 @@ function setPanelStatus(text,good=false){
  const node=panel.querySelector('.shop-panel-status');if(node){node.textContent=text;node.classList.toggle('ready',good);}
 }
 
+function activeCadMesh(){
+ const snapshot=window.GeometryWorkspace?.snapshot();
+ const candidate=snapshot?.mode==='cad'?snapshot.mesh:null;
+ return candidate?.vertices?.length&&candidate?.faces?.length?candidate:null;
+}
+function sceneWithCadPreview(){
+ const source=activeCadMesh();if(!source)return mesh;
+ const bounds=source.vertices.reduce((b,p)=>({
+  min:b.min.map((v,i)=>Math.min(v,p[i])),max:b.max.map((v,i)=>Math.max(v,p[i]))
+ }),{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]});
+ if(!bounds.min.every(Number.isFinite)||!bounds.max.every(Number.isFinite))return mesh;
+ const mmToScene=1.42/220,center=[0,1].map(i=>(bounds.min[i]+bounds.max[i])/2);
+ const bed=[3.23,-1.67,.86],offset=mesh.vertices.length;
+ const combined={vertices:mesh.vertices.slice(),faces:mesh.faces.slice(),faceColors:mesh.faceColors.slice()};
+ for(const p of source.vertices)combined.vertices.push([
+  bed[0]+(p[0]-center[0])*mmToScene,
+  bed[1]+(p[1]-center[1])*mmToScene,
+  bed[2]+(p[2]-bounds.min[2])*mmToScene
+ ]);
+ for(let i=0;i<source.faces.length;i++){
+  combined.faces.push(source.faces[i].map(index=>offset+index));
+  const color=source.faceColors?.[i];
+  combined.faceColors.push(Array.isArray(color)&&color.length>=3?color:C.orange);
+ }
+ return combined;
+}
 function makeWorldDisplay(id,title,lines,footer,ready=false){
  const spec=worldScreens[id];if(!spec)return;
  const element=spec.element;const heading=element.querySelector('.shop-world-screen-head strong');
@@ -5156,12 +5213,12 @@ function makeWorldDisplay(id,title,lines,footer,ready=false){
  element.querySelector('.shop-world-screen-foot').textContent=footer;
 }
 function updateWorldDisplayContent(){
- const b=state.bandsaw,printer=state.printer,laser=state.laser,bench=state.bench;
+ const b=state.bandsaw,printer=state.printer,laser=state.laser,bench=state.bench,hasCad=!!activeCadMesh();
  makeWorldDisplay('bandsaw','BANDSAW · SETUP',[
   ['FENCE',b.fence+' mm'],['CLAMP',b.clamp?'SECURED':'OPEN'],['EXTRACTION',b.extraction?'ON':'OFF'],['BLADE POWER',b.power?'ON':'OFF']
  ],b.estop?'EMERGENCY STOP':b.fence===35&&b.clamp&&b.extraction?'READY':'SETUP REQUIRED',b.fence===35&&b.clamp&&b.extraction&&!b.estop);
  makeWorldDisplay('printer','KLIPPER · MAINSAIL',[
-  ['HOTEND',printer.preheat?'205 °C':'22 °C'],['BED',printer.preheat?'60 °C':'22 °C'],['AXES',printer.homed?'HOMED':'NOT HOMED'],['FILE',printer.queued?'enclosure.stl':'NO FILE']
+  ['HOTEND',printer.preheat?'205 °C':'22 °C'],['BED',printer.preheat?'60 °C':'22 °C'],['AXES',printer.homed?'HOMED':'NOT HOMED'],['FILE',hasCad?'CAD PREVIEW · UNSLICED':printer.queued?'enclosure.stl':'NO FILE']
  ],printer.preheat&&printer.homed&&printer.queued?'READY · NO G-CODE':'JOB NOT READY',printer.preheat&&printer.homed&&printer.queued);
  makeWorldDisplay('laser','GRBL · WORKCELL',[
   ['LID',laser.lid?'CLOSED':'OPEN'],['EXTRACTION',laser.extraction?'ON':'OFF'],['FOCUS',laser.focus+' mm'],['FRAME',laser.framed?'CHECKED':'NOT CHECKED']
@@ -5261,7 +5318,7 @@ function renderPrinter(){
  screen.innerHTML='<div class="shop-screen-head"><strong>MAINSAIL</strong><span>Voron · Klipper</span></div><div class="shop-temp-row"></div><div class="shop-screen-job"></div>';
  const temps=screen.querySelector('.shop-temp-row');temps.append(tempTile('HOTEND',s.preheat?'205':'22','°C'),tempTile('BED',s.preheat?'60':'22','°C'));
  const job=screen.querySelector('.shop-screen-job');job.textContent=s.queued?'enclosure.stl · selected · needs slicing':'Files · no sliced G-code available';
- const intro=document.createElement('p');intro.textContent='Machine workflow puzzle · prepare the printer and inspect the file state before a job.';
+ const intro=document.createElement('p');intro.textContent=activeCadMesh()?'The active CAD mesh is shown on the build plate at millimetre scale. Slicing to G-code is not implemented.':'Open or generate a CAD model to see it on the build plate. Slicing to G-code is not implemented.';
  const controls=document.createElement('div');controls.className='shop-control-bank';
  controls.append(uiButton(s.preheat?'Cool down':'Preheat PLA',()=>{s.preheat=!s.preheat;renderStation();},'shop-control-button'));
  controls.append(uiButton(s.homed?'Homed':'Home axes',()=>{s.homed=true;renderStation();},'shop-control-button'));
@@ -5306,13 +5363,18 @@ function buildScene(){
    const id=faceStation[face];if(id){approach(id);return;}
    if(hit?.point)walk(hit.point);
   },msg=>{const n=shell.querySelector('.shop-scene-tip');if(n)n.textContent=msg;});
-  sceneView.setAppearance('fusion');sceneView.setGridVisible(false);sceneView.update(mesh,null);
+  sceneView.setAppearance('fusion');sceneView.setGridVisible(false);
   sceneView.yaw=.72;sceneView.pitch=.62;sceneView.distance=19;sceneView.target=[0,0,1.1];sceneView.dragMode='orbit';
   for(const type of ['pointermove','pointerup','wheel'])canvas.addEventListener(type,scheduleWorldDisplayPosition,{passive:true});
   window.addEventListener('resize',scheduleWorldDisplayPosition);
  }else sceneView.drawSoon();
+ sceneView.update(sceneWithCadPreview(),null);
  syncWorldDisplays();
 }
+window.addEventListener('geometry-workspace-change',()=>{
+ if(!sceneView)return;
+ sceneView.update(sceneWithCadPreview(),null);sceneView.drawSoon();updateWorldDisplayContent();
+});
 function close(){shell.hidden=true;if(versionHome&&versionButton)versionHome.append(versionButton);if(moveFrame)cancelAnimationFrame(moveFrame);}
 function open(){
  shell.hidden=false;if(versionButton)$('shopExit').before(versionButton);renderStation();requestAnimationFrame(()=>{buildScene();});
@@ -6480,6 +6542,32 @@ function setPanelStatus(text,good=false){
  const node=panel.querySelector('.shop-panel-status');if(node){node.textContent=text;node.classList.toggle('ready',good);}
 }
 
+function activeCadMesh(){
+ const snapshot=window.GeometryWorkspace?.snapshot();
+ const candidate=snapshot?.mode==='cad'?snapshot.mesh:null;
+ return candidate?.vertices?.length&&candidate?.faces?.length?candidate:null;
+}
+function sceneWithCadPreview(){
+ const source=activeCadMesh();if(!source)return mesh;
+ const bounds=source.vertices.reduce((b,p)=>({
+  min:b.min.map((v,i)=>Math.min(v,p[i])),max:b.max.map((v,i)=>Math.max(v,p[i]))
+ }),{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]});
+ if(!bounds.min.every(Number.isFinite)||!bounds.max.every(Number.isFinite))return mesh;
+ const mmToScene=1.42/220,center=[0,1].map(i=>(bounds.min[i]+bounds.max[i])/2);
+ const bed=[3.23,-1.67,.86],offset=mesh.vertices.length;
+ const combined={vertices:mesh.vertices.slice(),faces:mesh.faces.slice(),faceColors:mesh.faceColors.slice()};
+ for(const p of source.vertices)combined.vertices.push([
+  bed[0]+(p[0]-center[0])*mmToScene,
+  bed[1]+(p[1]-center[1])*mmToScene,
+  bed[2]+(p[2]-bounds.min[2])*mmToScene
+ ]);
+ for(let i=0;i<source.faces.length;i++){
+  combined.faces.push(source.faces[i].map(index=>offset+index));
+  const color=source.faceColors?.[i];
+  combined.faceColors.push(Array.isArray(color)&&color.length>=3?color:C.orange);
+ }
+ return combined;
+}
 function makeWorldDisplay(id,title,lines,footer,ready=false){
  const spec=worldScreens[id];if(!spec)return;
  const element=spec.element;const heading=element.querySelector('.shop-world-screen-head strong');
@@ -6496,12 +6584,12 @@ function makeWorldDisplay(id,title,lines,footer,ready=false){
  element.querySelector('.shop-world-screen-foot').textContent=footer;
 }
 function updateWorldDisplayContent(){
- const b=state.bandsaw,printer=state.printer,laser=state.laser,bench=state.bench;
+ const b=state.bandsaw,printer=state.printer,laser=state.laser,bench=state.bench,hasCad=!!activeCadMesh();
  makeWorldDisplay('bandsaw','BANDSAW · SETUP',[
   ['FENCE',b.fence+' mm'],['CLAMP',b.clamp?'SECURED':'OPEN'],['EXTRACTION',b.extraction?'ON':'OFF'],['BLADE POWER',b.power?'ON':'OFF']
  ],b.estop?'EMERGENCY STOP':b.fence===35&&b.clamp&&b.extraction?'READY':'SETUP REQUIRED',b.fence===35&&b.clamp&&b.extraction&&!b.estop);
  makeWorldDisplay('printer','KLIPPER · MAINSAIL',[
-  ['HOTEND',printer.preheat?'205 °C':'22 °C'],['BED',printer.preheat?'60 °C':'22 °C'],['AXES',printer.homed?'HOMED':'NOT HOMED'],['FILE',printer.queued?'enclosure.stl':'NO FILE']
+  ['HOTEND',printer.preheat?'205 °C':'22 °C'],['BED',printer.preheat?'60 °C':'22 °C'],['AXES',printer.homed?'HOMED':'NOT HOMED'],['FILE',hasCad?'CAD PREVIEW · UNSLICED':printer.queued?'enclosure.stl':'NO FILE']
  ],printer.preheat&&printer.homed&&printer.queued?'READY · NO G-CODE':'JOB NOT READY',printer.preheat&&printer.homed&&printer.queued);
  makeWorldDisplay('laser','GRBL · WORKCELL',[
   ['LID',laser.lid?'CLOSED':'OPEN'],['EXTRACTION',laser.extraction?'ON':'OFF'],['FOCUS',laser.focus+' mm'],['FRAME',laser.framed?'CHECKED':'NOT CHECKED']
@@ -6601,7 +6689,7 @@ function renderPrinter(){
  screen.innerHTML='<div class="shop-screen-head"><strong>MAINSAIL</strong><span>Voron · Klipper</span></div><div class="shop-temp-row"></div><div class="shop-screen-job"></div>';
  const temps=screen.querySelector('.shop-temp-row');temps.append(tempTile('HOTEND',s.preheat?'205':'22','°C'),tempTile('BED',s.preheat?'60':'22','°C'));
  const job=screen.querySelector('.shop-screen-job');job.textContent=s.queued?'enclosure.stl · selected · needs slicing':'Files · no sliced G-code available';
- const intro=document.createElement('p');intro.textContent='Machine workflow puzzle · prepare the printer and inspect the file state before a job.';
+ const intro=document.createElement('p');intro.textContent=activeCadMesh()?'The active CAD mesh is shown on the build plate at millimetre scale. Slicing to G-code is not implemented.':'Open or generate a CAD model to see it on the build plate. Slicing to G-code is not implemented.';
  const controls=document.createElement('div');controls.className='shop-control-bank';
  controls.append(uiButton(s.preheat?'Cool down':'Preheat PLA',()=>{s.preheat=!s.preheat;renderStation();},'shop-control-button'));
  controls.append(uiButton(s.homed?'Homed':'Home axes',()=>{s.homed=true;renderStation();},'shop-control-button'));
@@ -6646,13 +6734,18 @@ function buildScene(){
    const id=faceStation[face];if(id){approach(id);return;}
    if(hit?.point)walk(hit.point);
   },msg=>{const n=shell.querySelector('.shop-scene-tip');if(n)n.textContent=msg;});
-  sceneView.setAppearance('fusion');sceneView.setGridVisible(false);sceneView.update(mesh,null);
+  sceneView.setAppearance('fusion');sceneView.setGridVisible(false);
   sceneView.yaw=.72;sceneView.pitch=.62;sceneView.distance=19;sceneView.target=[0,0,1.1];sceneView.dragMode='orbit';
   for(const type of ['pointermove','pointerup','wheel'])canvas.addEventListener(type,scheduleWorldDisplayPosition,{passive:true});
   window.addEventListener('resize',scheduleWorldDisplayPosition);
  }else sceneView.drawSoon();
+ sceneView.update(sceneWithCadPreview(),null);
  syncWorldDisplays();
 }
+window.addEventListener('geometry-workspace-change',()=>{
+ if(!sceneView)return;
+ sceneView.update(sceneWithCadPreview(),null);sceneView.drawSoon();updateWorldDisplayContent();
+});
 function close(){shell.hidden=true;if(versionHome&&versionButton)versionHome.append(versionButton);if(moveFrame)cancelAnimationFrame(moveFrame);}
 function open(){
  shell.hidden=false;if(versionButton)$('shopExit').before(versionButton);renderStation();requestAnimationFrame(()=>{buildScene();});
@@ -8061,6 +8154,32 @@ function setPanelStatus(text,good=false){
  const node=panel.querySelector('.shop-panel-status');if(node){node.textContent=text;node.classList.toggle('ready',good);}
 }
 
+function activeCadMesh(){
+ const snapshot=window.GeometryWorkspace?.snapshot();
+ const candidate=snapshot?.mode==='cad'?snapshot.mesh:null;
+ return candidate?.vertices?.length&&candidate?.faces?.length?candidate:null;
+}
+function sceneWithCadPreview(){
+ const source=activeCadMesh();if(!source)return mesh;
+ const bounds=source.vertices.reduce((b,p)=>({
+  min:b.min.map((v,i)=>Math.min(v,p[i])),max:b.max.map((v,i)=>Math.max(v,p[i]))
+ }),{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]});
+ if(!bounds.min.every(Number.isFinite)||!bounds.max.every(Number.isFinite))return mesh;
+ const mmToScene=1.42/220,center=[0,1].map(i=>(bounds.min[i]+bounds.max[i])/2);
+ const bed=[3.23,-1.67,.86],offset=mesh.vertices.length;
+ const combined={vertices:mesh.vertices.slice(),faces:mesh.faces.slice(),faceColors:mesh.faceColors.slice()};
+ for(const p of source.vertices)combined.vertices.push([
+  bed[0]+(p[0]-center[0])*mmToScene,
+  bed[1]+(p[1]-center[1])*mmToScene,
+  bed[2]+(p[2]-bounds.min[2])*mmToScene
+ ]);
+ for(let i=0;i<source.faces.length;i++){
+  combined.faces.push(source.faces[i].map(index=>offset+index));
+  const color=source.faceColors?.[i];
+  combined.faceColors.push(Array.isArray(color)&&color.length>=3?color:C.orange);
+ }
+ return combined;
+}
 function makeWorldDisplay(id,title,lines,footer,ready=false){
  const spec=worldScreens[id];if(!spec)return;
  const element=spec.element;const heading=element.querySelector('.shop-world-screen-head strong');
@@ -8077,12 +8196,12 @@ function makeWorldDisplay(id,title,lines,footer,ready=false){
  element.querySelector('.shop-world-screen-foot').textContent=footer;
 }
 function updateWorldDisplayContent(){
- const b=state.bandsaw,printer=state.printer,laser=state.laser,bench=state.bench;
+ const b=state.bandsaw,printer=state.printer,laser=state.laser,bench=state.bench,hasCad=!!activeCadMesh();
  makeWorldDisplay('bandsaw','BANDSAW · SETUP',[
   ['FENCE',b.fence+' mm'],['CLAMP',b.clamp?'SECURED':'OPEN'],['EXTRACTION',b.extraction?'ON':'OFF'],['BLADE POWER',b.power?'ON':'OFF']
  ],b.estop?'EMERGENCY STOP':b.fence===35&&b.clamp&&b.extraction?'READY':'SETUP REQUIRED',b.fence===35&&b.clamp&&b.extraction&&!b.estop);
  makeWorldDisplay('printer','KLIPPER · MAINSAIL',[
-  ['HOTEND',printer.preheat?'205 °C':'22 °C'],['BED',printer.preheat?'60 °C':'22 °C'],['AXES',printer.homed?'HOMED':'NOT HOMED'],['FILE',printer.queued?'enclosure.stl':'NO FILE']
+  ['HOTEND',printer.preheat?'205 °C':'22 °C'],['BED',printer.preheat?'60 °C':'22 °C'],['AXES',printer.homed?'HOMED':'NOT HOMED'],['FILE',hasCad?'CAD PREVIEW · UNSLICED':printer.queued?'enclosure.stl':'NO FILE']
  ],printer.preheat&&printer.homed&&printer.queued?'READY · NO G-CODE':'JOB NOT READY',printer.preheat&&printer.homed&&printer.queued);
  makeWorldDisplay('laser','GRBL · WORKCELL',[
   ['LID',laser.lid?'CLOSED':'OPEN'],['EXTRACTION',laser.extraction?'ON':'OFF'],['FOCUS',laser.focus+' mm'],['FRAME',laser.framed?'CHECKED':'NOT CHECKED']
@@ -8182,7 +8301,7 @@ function renderPrinter(){
  screen.innerHTML='<div class="shop-screen-head"><strong>MAINSAIL</strong><span>Voron · Klipper</span></div><div class="shop-temp-row"></div><div class="shop-screen-job"></div>';
  const temps=screen.querySelector('.shop-temp-row');temps.append(tempTile('HOTEND',s.preheat?'205':'22','°C'),tempTile('BED',s.preheat?'60':'22','°C'));
  const job=screen.querySelector('.shop-screen-job');job.textContent=s.queued?'enclosure.stl · selected · needs slicing':'Files · no sliced G-code available';
- const intro=document.createElement('p');intro.textContent='Machine workflow puzzle · prepare the printer and inspect the file state before a job.';
+ const intro=document.createElement('p');intro.textContent=activeCadMesh()?'The active CAD mesh is shown on the build plate at millimetre scale. Slicing to G-code is not implemented.':'Open or generate a CAD model to see it on the build plate. Slicing to G-code is not implemented.';
  const controls=document.createElement('div');controls.className='shop-control-bank';
  controls.append(uiButton(s.preheat?'Cool down':'Preheat PLA',()=>{s.preheat=!s.preheat;renderStation();},'shop-control-button'));
  controls.append(uiButton(s.homed?'Homed':'Home axes',()=>{s.homed=true;renderStation();},'shop-control-button'));
@@ -8227,13 +8346,18 @@ function buildScene(){
    const id=faceStation[face];if(id){approach(id);return;}
    if(hit?.point)walk(hit.point);
   },msg=>{const n=shell.querySelector('.shop-scene-tip');if(n)n.textContent=msg;});
-  sceneView.setAppearance('fusion');sceneView.setGridVisible(false);sceneView.update(mesh,null);
+  sceneView.setAppearance('fusion');sceneView.setGridVisible(false);
   sceneView.yaw=.72;sceneView.pitch=.62;sceneView.distance=19;sceneView.target=[0,0,1.1];sceneView.dragMode='orbit';
   for(const type of ['pointermove','pointerup','wheel'])canvas.addEventListener(type,scheduleWorldDisplayPosition,{passive:true});
   window.addEventListener('resize',scheduleWorldDisplayPosition);
  }else sceneView.drawSoon();
+ sceneView.update(sceneWithCadPreview(),null);
  syncWorldDisplays();
 }
+window.addEventListener('geometry-workspace-change',()=>{
+ if(!sceneView)return;
+ sceneView.update(sceneWithCadPreview(),null);sceneView.drawSoon();updateWorldDisplayContent();
+});
 function close(){shell.hidden=true;if(versionHome&&versionButton)versionHome.append(versionButton);if(moveFrame)cancelAnimationFrame(moveFrame);}
 function open(){
  shell.hidden=false;if(versionButton)$('shopExit').before(versionButton);renderStation();requestAnimationFrame(()=>{buildScene();});
