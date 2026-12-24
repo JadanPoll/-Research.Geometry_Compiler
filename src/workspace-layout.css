@@ -167,28 +167,10 @@ body.geometry-app > main {display:none!important}
 #geometryShell .precision-sketch .precision-row {max-height:40%;overflow:auto}
 
 
-.machine-panel{font:14px/1.4 system-ui,sans-serif;color:#202b35}
-.machine-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
-.machine-heading small{display:block;color:#667582;margin-top:3px}
-.machine-badge{border:1px solid #b9753b;border-radius:999px;color:#9a551e;font-size:11px;font-weight:700;letter-spacing:.05em;padding:4px 8px}
-.machine-tabs,.machine-actions,.project-pack-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
-.machine-tabs button[aria-selected=true]{background:#263746;color:#fff}
-.machine-status{display:flex;align-items:center;gap:8px;padding:10px;background:#f3f6f8;border:1px solid #d7dfe5;border-radius:8px}
-.machine-status span:last-child{margin-left:auto;color:#697782;font-size:12px}
-.machine-dot{width:9px;height:9px;border-radius:50%;background:#a77a36;display:inline-block}
-.machine-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
-.machine-card{background:#fff;border:1px solid #d7dfe5;border-radius:8px;padding:12px;margin:0!important}
-.machine-card p{margin:9px 0}.machine-card small,.machine-note{color:#697782}
-.machine-readings{display:flex;gap:14px;margin-top:12px}.machine-readings span{display:grid;color:#697782}.machine-readings b{font-size:20px;color:#253442}
-.machine-actions button,.project-pack-actions button{min-height:36px}
-.machine-file-state{color:#697782}
-.machine-progress{height:7px;background:#e8edf0;border-radius:5px;overflow:hidden}
-.machine-progress span{height:100%;display:block;background:#4b9b72;transition:width .2s}
-.machine-hint{padding:10px;border-left:3px solid #c27a37;background:#fff8ef}
 .project-pack{border:1px solid #d2dce3;border-radius:8px;padding:10px;margin-top:12px}
 .project-pack>summary{font-weight:700;cursor:pointer}.project-pack-facts{display:flex;gap:6px;flex-wrap:wrap}
 .project-pack-facts span{background:#eef3f6;border-radius:5px;padding:5px 8px;font-size:12px}
-@media(max-width:700px){.machine-grid{grid-template-columns:1fr}.machine-status{flex-wrap:wrap}.machine-status span:last-child{margin-left:0;width:100%}}
+.machine-note{color:#697782}
 
 .app-version{min-height:28px;padding:3px 8px;border-radius:999px;font-size:11px;color:#556775;background:#f6f8fa}
 .app-version[data-state=current]{color:#276749}
@@ -198,3 +180,58 @@ body.geometry-app > main {display:none!important}
 .precision-touch-settings>p{font-size:12px;color:#687782;margin:5px 0 8px}
 .precision-touch-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
 .precision-touch-row select{min-height:36px}
+.shop-floor-experience[hidden]{display:none!important}
+.shop-floor-experience{position:fixed;inset:0;z-index:30000;display:flex;flex-direction:column;background:#151d22;color:#e5ecee;font:14px/1.45 system-ui,-apple-system,sans-serif}
+.shop-floor-top{display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 12px;border-bottom:1px solid #364249;background:#202a30}
+.shop-floor-top>div{display:grid;min-width:170px}.shop-floor-top>div strong{font-size:13px;letter-spacing:.12em;color:#f0a354}.shop-floor-top>div span{font-size:12px;color:#b7c4c8}
+.shop-sim-tag{margin-left:auto;color:#aebbc0;font-size:10px;letter-spacing:.08em}
+.shop-floor-top button,.shop-controls button,.shop-waypoints button{min-height:36px;border:1px solid #53636b;border-radius:5px;background:#2b373e;color:#e5ecee;padding:6px 10px}
+.shop-floor-grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 330px}
+.shop-scene{position:relative;min-width:0;min-height:0;background:#c9d3d2}
+.shop-scene canvas{width:100%;height:100%;display:block;touch-action:none}
+.shop-scene-tip{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 24px);padding:7px 10px;border-radius:5px;background:#172126db;color:#fff;font-size:12px;pointer-events:none}
+.shop-waypoints{position:absolute;left:10px;top:10px;display:flex;gap:5px;flex-wrap:wrap;max-width:90%}
+.shop-waypoints button{background:#1d292edb;border-color:#91a2a6;font-size:11px}
+.shop-controls{min-height:0;overflow:auto;padding:12px;background:#202a30;border-left:1px solid #364249}
+.shop-controls h2{font-size:19px;margin:0 0 2px;color:#f2f5f5}.shop-machine-subtitle{margin:0 0 9px;color:#aebbc0;font-size:10px;letter-spacing:.09em}
+.shop-live-badge{display:inline-block;margin-bottom:9px;padding:3px 7px;border:1px solid #8a6641;border-radius:3px;color:#efb06b;font-size:10px;letter-spacing:.08em}
+.shop-machine-card{margin:8px 0;padding:10px;border:1px solid #3d4a50;border-radius:6px;background:#263239}
+.shop-machine-card h3{margin:0 0 9px;color:#c9d5d8;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.shop-practice-task>p{margin:7px 0;color:#c2cdd0}
+.shop-control-bank{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.shop-dial-control{display:grid;justify-items:center;gap:4px;min-width:0;padding:5px;border:1px solid #3e4b52;border-radius:5px;background:#1d272d}
+.shop-dial-control>span{font-size:11px;color:#c2cdd0;text-align:center}
+.shop-dial-control output{font:12px ui-monospace,monospace;color:#f2bd76}
+.shop-dial{width:62px;height:62px;display:grid;place-items:center;touch-action:none;cursor:ns-resize}
+.shop-dial-face{position:relative;width:52px;height:52px;border:3px solid #78858a;border-radius:50%;background:radial-gradient(circle at 34% 27%,#76848a,#303b41 64%,#161d21);box-shadow:0 2px 5px #0008}
+.shop-dial-needle{position:absolute;left:50%;top:4px;width:2px;height:16px;background:#f5a64d;transform-origin:50% 22px}
+.shop-switch{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:56px!important;padding:6px!important;text-align:left}
+.shop-switch-label{font-size:11px}.shop-switch-state{min-width:26px;font:10px ui-monospace,monospace;color:#9ba9ad}
+.shop-switch-track{position:relative;width:35px;height:19px;border-radius:12px;background:#36434a;box-shadow:inset 0 1px 3px #0008}
+.shop-switch-track i{position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#aab5b8;transition:transform .12s}
+.shop-switch-track.on{background:#2f795d}.shop-switch-track.on i{transform:translateX(16px);background:#e6f5ec}
+.shop-action-row{display:flex;gap:7px;flex-wrap:wrap}
+.shop-controls .shop-power,.shop-controls .shop-control-button{background:#34434a;border-color:#718087}
+.shop-controls .shop-power:disabled,.shop-controls .shop-control-button:disabled{opacity:.45}
+.shop-controls .shop-estop{background:#8b2926;border-color:#d45f52;color:white;font-weight:700}
+.shop-checklist{list-style:none;margin:0;padding:0;font-size:12px}.shop-checklist li{padding:4px 0;color:#aab6ba}
+.shop-checklist li.done{color:#8dd3a8}
+.shop-panel-status{margin:8px 0 0;padding:8px;border-left:3px solid #bd8349;background:#1c272c;color:#e0c099;font-size:12px}
+.shop-panel-status.ready{border-left-color:#4f9c6a;color:#9ad3aa}
+.shop-room-map{display:grid;gap:6px;margin:12px 0}
+.shop-room-map button{text-align:left}
+.shop-project-link{padding:8px;border:1px solid #3d4a50;border-radius:5px;background:#1d272d}
+.shop-project-link p{font-size:12px}
+.shop-mainsail-screen{padding:8px;border:1px solid #56656b;border-radius:5px;background:#141d21;color:#d9e4e6;font:11px ui-monospace,monospace}
+.shop-screen-head{display:flex;justify-content:space-between;padding-bottom:7px;border-bottom:1px solid #3c4a50;color:#eea45c}
+.shop-screen-head span{color:#9fadb1}
+.shop-temp-row{display:flex;gap:7px;margin-top:7px}
+.shop-temp-tile{flex:1;padding:6px;background:#202b30;border-radius:4px}
+.shop-temp-tile small{display:block;color:#aab6ba;font-size:9px}.shop-temp-tile strong{font-size:18px}.shop-temp-tile strong span{font-size:10px;color:#9fadb1}
+.shop-screen-job{margin-top:7px;padding:7px;background:#202b30;color:#c5d0d3}
+@media(max-width:760px){
+ .shop-floor-top{gap:7px}.shop-sim-tag{display:none}
+ .shop-floor-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(240px,48vh) minmax(0,1fr)}
+ .shop-controls{border-left:0;border-top:1px solid #364249}
+ .shop-waypoints{max-width:calc(100% - 16px)}
+}

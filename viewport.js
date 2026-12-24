@@ -81,9 +81,9 @@ class Viewport{
    const p=this.points.get(e.pointerId);
    const endPoint=p?.precision&&this.precisionCursor?[this.precisionCursor.x,this.precisionCursor.y]:[e.clientX,e.clientY];
    if(this.selectionBox){
-    if(p&&e.type==='pointerup'){let hit=null;for(let i=0;i<=4&&hit===null;i++)for(let j=0;j<=4&&hit===null;j++)hit=this.hit(p.start[0]+(endPoint[0]-p.start[0])*i/4,p.start[1]+(endPoint[1]-p.start[1])*j/4);this.pick(hit);}
+    if(p&&e.type==='pointerup'){let hit=null;for(let i=0;i<=4&&hit===null;i++)for(let j=0;j<=4&&hit===null;j++)hit=this.hit(p.start[0]+(endPoint[0]-p.start[0])*i/4,p.start[1]+(endPoint[1]-p.start[1])*j/4);this.pick(hit,{x:endPoint[0],y:endPoint[1],point:this.rayOnPlane(endPoint[0],endPoint[1],0)});}
     this.selectionBox.remove();this.selectionBox=null;
-   }else if(p&&!p.moved&&p.button===0&&e.type==='pointerup')this.pick(this.hit(endPoint[0],endPoint[1]));
+   }else if(p&&!p.moved&&p.button===0&&e.type==='pointerup')this.pick(this.hit(endPoint[0],endPoint[1]),{x:endPoint[0],y:endPoint[1],point:this.rayOnPlane(endPoint[0],endPoint[1],0)});
    this.points.delete(e.pointerId);
   };
   canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
@@ -168,7 +168,7 @@ class Viewport{
   let eye=add(this.target,mul(dir,this.distance)),forward=mul(dir,-1),right=norm(cross(forward,[0,0,1])),up=cross(right,forward);return {eye,forward,right,up};}
  upload(i,arr){let g=this.gl,b=new Float32Array(arr);g.bindBuffer(g.ARRAY_BUFFER,this.buffers[i]);g.bufferData(g.ARRAY_BUFFER,b,g.STATIC_DRAW);this.buffers[i].count=b.length/9;}
  update(mesh,face){let started=performance.now();this.mesh=mesh;this.face=face;let fill=[],lines=[];this.tris=mesh?triangles(mesh):[];
-  if(mesh){for(const [a,b,c,fi] of this.tris){let f=mesh.faces[fi],n=normal(mesh,f),color=this.appearance==='blender'?[.58,.58,.58]:[.64,.72,.78];for(let i of [a,b,c])fill.push(...mesh.vertices[i],...n,...color);}
+  if(mesh){for(const [a,b,c,fi] of this.tris){let f=mesh.faces[fi],n=normal(mesh,f),color=mesh.faceColors?.[fi]||(this.appearance==='blender'?[.58,.58,.58]:[.64,.72,.78]);for(let i of [a,b,c])fill.push(...mesh.vertices[i],...n,...color);}
    for(const f of mesh.faces)for(let j=0;j<f.length;j++)for(let i of [f[j],f[(j+1)%f.length]])lines.push(...mesh.vertices[i],0,0,0,.12,.24,.32);
   }this.upload(0,fill);this.upload(1,lines);this.setFace(face);this.rebuildMs=performance.now()-started;
  }
@@ -178,6 +178,16 @@ class Viewport{
  }
  fit(m){if(!m?.vertices.length)return;let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let p of m.vertices)for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],p[j]);hi[j]=Math.max(hi[j],p[j])}
   this.target=lo.map((v,i)=>(v+hi[i])/2);this.distance=Math.max(3,Math.hypot(...sub(hi,lo))*1.5);this.drawSoon();}
+ rayOnPlane(x,y,z=0){
+  const r=this.canvas.getBoundingClientRect();if(!r.width||!r.height)return null;
+  const {eye,forward,right,up}=this.camera(),nx=2*(x-r.left)/r.width-1,ny=1-2*(y-r.top)/r.height;
+  const offset=add(mul(right,nx*r.width/r.height/2.1),mul(up,ny/2.1));
+  const origin=this.orthographic?add(eye,mul(offset,this.distance)):eye;
+  const direction=this.orthographic?forward:norm(add(forward,offset));
+  if(Math.abs(direction[2])<1e-6)return null;
+  const t=(z-origin[2])/direction[2];if(t<0)return null;
+  return [origin[0]+direction[0]*t,origin[1]+direction[1]*t,z];
+ }
  hit(x,y){if(!this.mesh)return null;let r=this.canvas.getBoundingClientRect(),{eye,forward,right,up}=this.camera();
   let nx=2*(x-r.left)/r.width-1,ny=1-2*(y-r.top)/r.height;
   let offset=add(mul(right,nx*r.width/r.height/2.1),mul(up,ny/2.1));

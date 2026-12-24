@@ -4,7 +4,7 @@
 function start(){
  const api=window.GeometryWorkspace;if(!api||document.getElementById('geometryShell'))return;
  const $=id=>document.getElementById(id);
- const APP_VERSION='0.2.1';
+ const APP_VERSION='0.2.2';
  const paths={
   select:'<path d="M5 3l13 10-7 1-3 7z"/>',
   move:'<path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/>',
@@ -58,54 +58,10 @@ function start(){
  $('canvasArea').prepend($('pcbStage'));$('canvasArea').prepend($('cadStage'));
  shell.querySelector('.statusbar').append($('status'));
  const drawer=$('drawer'),content=$('drawerContent'),editor=$('document').closest('section');
- const machinePanel=document.createElement('section');machinePanel.id='machinePanel';machinePanel.className='machine-panel';
- machinePanel.innerHTML=`
-  <div class="machine-heading"><div><strong>Fabrication station</strong><small>Practice the machine workflow in-browser</small></div><span class="machine-badge">SIMULATOR</span></div>
-  <div class="machine-tabs" role="tablist" aria-label="Fabrication station">
-   <button type="button" data-machine="printer" aria-selected="true">Klipper printer</button>
-   <button type="button" data-machine="laser" aria-selected="false">Laser cutter</button>
-   <button type="button" data-machine="woodshop" aria-selected="false">Woodshop</button>
-  </div><div id="machineSurface"></div>
-  <p class="machine-note">Practice interface only. No slicer, toolpath, machine connection, or safety validation is provided.</p>`;
- const panels={examples:$('exampleGallery'),files:$('repoPanel'),document:editor,settings:$('controlSettings'),machine:machinePanel};
+ const panels={examples:$('exampleGallery'),files:$('repoPanel'),document:editor,settings:$('controlSettings')};
  Object.values(panels).filter(Boolean).forEach(p=>{content.append(p);if(p.tagName==='DETAILS')p.open=true;p.hidden=true;});
- $('openMachine').onclick=()=>drawerOpen('machine');
- const machineSurface=machinePanel.querySelector('#machineSurface');
- let machineMode='printer',printerState={connected:false,heated:false,job:'',printing:false,paused:false};
- function machineButton(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;}
- function renderMachine(){
-  machinePanel.querySelectorAll('[data-machine]').forEach(b=>{const on=b.dataset.machine===machineMode;b.setAttribute('aria-selected',String(on));});
-  if(machineMode==='printer'){
-   machineSurface.innerHTML='';
-   const status=document.createElement('div');status.className='machine-status';
-   status.innerHTML='<span class="machine-dot"></span><strong>Voron · Klipper</strong><span>Offline practice session</span>';
-   const grid=document.createElement('div');grid.className='machine-grid';
-   const temp=document.createElement('section');temp.className='machine-card';temp.innerHTML='<strong>Temperature</strong><div class="machine-readings"><span>Hotend <b>'+(printerState.heated?'205':'22')+'°C</b></span><span>Bed <b>'+(printerState.heated?'60':'22')+'°C</b></span></div>';
-   const controls=document.createElement('section');controls.className='machine-card';controls.innerHTML='<strong>Print controls</strong>';
-   const actions=document.createElement('div');actions.className='machine-actions';
-   actions.append(machineButton(printerState.heated?'Cool down':'Preheat PLA',()=>{printerState.heated=!printerState.heated;renderMachine();}));
-   const printControl=machineButton(printerState.printing?(printerState.paused?'Resume':'Pause'):'Start practice job',()=>{
-    if(!printerState.job){printerState.job='enclosure.stl';}
-    if(!printerState.printing){printerState.printing=true;printerState.paused=false;}else printerState.paused=!printerState.paused;renderMachine();
-   });
-   printControl.disabled=!printerState.heated&&!printerState.printing;
-   actions.append(printControl);
-   actions.append(machineButton('Stop',()=>{printerState.printing=false;printerState.paused=false;renderMachine();}));
-   controls.append(actions);
-   const files=document.createElement('section');files.className='machine-card';files.innerHTML='<strong>Files</strong><p>Practice queue: enclosure.stl <span class="machine-file-state">'+(printerState.job?'· selected':'· example file')+'</span></p><small>Mock queue entry; no sliced G-code exists. Controls change practice state only.</small>';
-   const job=document.createElement('section');job.className='machine-card';job.innerHTML='<strong>Job monitor</strong><p>'+(printerState.printing?(printerState.paused?'Paused · 0%':'Printing · simulated 18%'):'Idle · no printer connected')+'</p><div class="machine-progress"><span style="width:'+(printerState.printing&&!printerState.paused?'18':'0')+'%"></span></div>';
-   grid.append(temp,controls,files,job);machineSurface.append(status,grid);
-  }else if(machineMode==='laser'){
-   machineSurface.innerHTML='<div class="machine-status"><span class="machine-dot"></span><strong>Grbl laser</strong><span>Offline practice session</span></div><section class="machine-card"><strong>Laser job setup</strong><p>Material: <select aria-label="Material"><option>3 mm plywood</option><option>Cardboard</option><option>Acrylic</option></select></p><p>Operation: <select aria-label="Laser operation"><option>Engrave then cut</option><option>Engrave only</option><option>Cut only</option></select></p><div class="machine-actions"></div><small>Practice the material, focus, origin, framing, and job-review sequence. No CAM or laser output is generated.</small></section>';
-   const actions=machineSurface.querySelector('.machine-actions');let framed=false;actions.append(machineButton('Set origin',()=>machineHint('Origin set in the practice state.')),machineButton('Frame job',()=>{framed=true;machineHint(framed?'Frame preview recorded.':'');}),machineButton('Review checklist',()=>machineHint('Check enclosure, extraction, focus, material, origin, and emergency stop before a real job.')));
-  }else{
-   machineSurface.innerHTML='<div class="machine-status"><span class="machine-dot"></span><strong>Woodshop bench</strong><span>Manual workflow practice</span></div><section class="machine-card"><strong>Cut-list practice</strong><p>Project: LED enclosure · stock: choose a safe blank appropriate to your tool and design.</p><div class="machine-actions"></div><small>Plan the operation order and inspection points; dimensions and tool choices are not validated.</small></section>';
-   const actions=machineSurface.querySelector('.machine-actions');actions.append(machineButton('Plan sequence',()=>machineHint('Mark out → rough cut → square/reference faces → drill or route → dry fit → deburr and inspect.')),machineButton('Shop setup checklist',()=>machineHint('Identify the machine, stock, guards, extraction, clamping, stop control, and required supervision before cutting.')));
-  }
- }
- function machineHint(message){let n=machineSurface.querySelector('.machine-hint');if(!n){n=document.createElement('p');n.className='machine-hint';machineSurface.append(n);}n.textContent=message;}
- machinePanel.querySelectorAll('[data-machine]').forEach(b=>b.onclick=()=>{machineMode=b.dataset.machine;renderMachine();});
- renderMachine();
+ $('openMachine').onclick=()=>window.GeometryShopFloor?window.GeometryShopFloor.open():hint('Shop floor loading…');
+ const machineButton=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;};
  const project=document.createElement('details');project.className='project-pack';project.open=true;
  project.innerHTML='<summary>Project pack · LED indicator enclosure</summary><p>One small design, two engineering artifacts, and a path from board layout to a physical enclosure.</p><div class="project-pack-facts"><span>PCB: 40 × 25 mm</span><span>Enclosure cavity: 46 × 31 mm</span><span>Nominal side clearance: 3 mm</span></div><p class="machine-note">Geometry relationship is an example estimate; component height, mounting, lid, tolerances, and print fit are not validated.</p><div class="project-pack-actions"></div>';
  const projectActions=project.querySelector('.project-pack-actions');
