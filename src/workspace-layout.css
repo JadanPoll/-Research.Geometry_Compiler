@@ -165,3 +165,27 @@ body.geometry-app > main {display:none!important}
  #geometryShell .precision-dialog {top:55px}
 }
 #geometryShell .precision-sketch .precision-row {max-height:40%;overflow:auto}
+
+
+.machine-panel{font:14px/1.4 system-ui,sans-serif;color:#202b35}
+.machine-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.machine-heading small{display:block;color:#667582;margin-top:3px}
+.machine-badge{border:1px solid #b9753b;border-radius:999px;color:#9a551e;font-size:11px;font-weight:700;letter-spacing:.05em;padding:4px 8px}
+.machine-tabs,.machine-actions,.project-pack-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.machine-tabs button[aria-selected=true]{background:#263746;color:#fff}
+.machine-status{display:flex;align-items:center;gap:8px;padding:10px;background:#f3f6f8;border:1px solid #d7dfe5;border-radius:8px}
+.machine-status span:last-child{margin-left:auto;color:#697782;font-size:12px}
+.machine-dot{width:9px;height:9px;border-radius:50%;background:#a77a36;display:inline-block}
+.machine-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.machine-card{background:#fff;border:1px solid #d7dfe5;border-radius:8px;padding:12px;margin:0!important}
+.machine-card p{margin:9px 0}.machine-card small,.machine-note{color:#697782}
+.machine-readings{display:flex;gap:14px;margin-top:12px}.machine-readings span{display:grid;color:#697782}.machine-readings b{font-size:20px;color:#253442}
+.machine-actions button,.project-pack-actions button{min-height:36px}
+.machine-file-state{color:#697782}
+.machine-progress{height:7px;background:#e8edf0;border-radius:5px;overflow:hidden}
+.machine-progress span{height:100%;display:block;background:#4b9b72;transition:width .2s}
+.machine-hint{padding:10px;border-left:3px solid #c27a37;background:#fff8ef}
+.project-pack{border:1px solid #d2dce3;border-radius:8px;padding:10px;margin-top:12px}
+.project-pack>summary{font-weight:700;cursor:pointer}.project-pack-facts{display:flex;gap:6px;flex-wrap:wrap}
+.project-pack-facts span{background:#eef3f6;border-radius:5px;padding:5px 8px;font-size:12px}
+@media(max-width:700px){.machine-grid{grid-template-columns:1fr}.machine-status{flex-wrap:wrap}.machine-status span:last-child{margin-left:0;width:100%}}
