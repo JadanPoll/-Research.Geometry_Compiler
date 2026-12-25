@@ -3,14 +3,14 @@
 let worker=null,sequence=0;
 const pending=new Map();
 function workerSource(){
- const functions=[...FrontierFEAMesh.workerFunctions,...FrontierFEATet4.workerFunctions,...FrontierFEALinearStatic.workerFunctions];
+ const functions=[...window.FrontierFEAMesh.workerFunctions,...window.FrontierFEATet4.workerFunctions,...window.FrontierFEALinearStatic.workerFunctions];
  const declarations=functions.map(fn=>'const '+fn.name+'='+fn.toString()+';').join('\n');
  const handler=[
   'self.onmessage=event=>{',
   ' try{',
   '  const request=event.data;',
   '  const dependencies={fail,number,blockMesh,parseGmsh,makeMesh,inverse3,elementMatrix};',
-  '  const result=request.kind==="mesh"?makeMesh(request.input,dependencies):assembleAndSolve(request.input,dependencies);',
+  '  const result=request.kind==="mesh"?makeMesh(request.input,dependencies):solveStudy(request.input,dependencies);',
   '  self.postMessage({id:request.id,result});',
   ' }catch(error){self.postMessage({id:event.data.id,error:error.message||String(error)});}',
   '};'
