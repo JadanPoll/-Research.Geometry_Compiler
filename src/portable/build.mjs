@@ -50,6 +50,7 @@ const interactionPaths = [
   'src/engines/fea/linear-static.js',
   'src/engines/fea-engine.js',
   'src/workspaces/ansys-mechanical-scene.js',
+  'src/workspaces/ansys-mechanical-view.js',
   'src/workspaces/ansys-mechanical-ui.js'
 ];
 const interactions = await Promise.all(interactionPaths.map(file => readFile(file, 'utf8')));
