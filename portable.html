@@ -8,7 +8,7 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
 .example-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:8px 0}.example-card{display:flex;flex-direction:column;gap:4px;text-align:left;align-items:flex-start;border:1px solid #b9c7d2;border-radius:8px;padding:10px;min-height:96px}.example-card:hover{border-color:#174f77}.example-card span{font-size:13px;color:#465c70}#commandResults{max-height:280px;overflow:auto}input{font:inherit;border:1px solid #b9c7d2;border-radius:8px;padding:9px;min-height:42px;max-width:100%}details details{padding:8px} [hidden]{display:none!important}
 </style>
 </head><body><main>
-<header><strong>CAD &amp; PCB engines</strong><button id="portableOpen">Open file</button><input id="portableFile" type="file" accept=".stl,.step,.stp,.json" hidden><a href="#repository" onclick="document.getElementById('repoPanel').open=true">GitHub files</a><button type="button" id="appVersion" class="app-version" aria-label="Geometry Compiler version">v0.3.0</button></header>
+<header><strong>CAD &amp; PCB engines</strong><button id="portableOpen">Open file</button><input id="portableFile" type="file" accept=".stl,.step,.stp,.json" hidden><a href="#repository" onclick="document.getElementById('repoPanel').open=true">GitHub files</a><button type="button" id="appVersion" class="app-version" aria-label="Geometry Compiler version">v0.4.0</button></header>
 <details id="repoPanel"><summary id="repository">GitHub repository</summary>
 <form id="repoForm" class="row"><input id="repoUrl" type="text" placeholder="github.com/owner/repo or file URL" aria-label="GitHub repository URL" style="flex:1;min-width:150px;padding:9px"><button class="primary">Browse</button></form>
 <small>Public repositories. Paste a repository, folder or file URL. Add ?ref=branch to specify a branch or commit.</small>
@@ -4042,7 +4042,7 @@ const state={
  bandsaw:{fence:0,clamp:false,extraction:false,power:false,estop:false},
  printer:{preheat:false,homed:false,queued:false},
  laser:{lid:false,extraction:false,focus:0,framed:false},
- bench:{clamped:false,measurement:20}
+ bench:{clamped:false,measurement:20,axis:'x'}
 };
 const shell=document.createElement('section');shell.id='shopFloorExperience';shell.className='shop-floor-experience';shell.hidden=true;
 const shopSceneHTML='<header class="shop-floor-top"><div><strong>SHOP FLOOR</strong><span id="shopLocation">Workshop overview</span></div><span class="shop-sim-tag">PRACTICE SCENE · NO MACHINE CONNECTED</span><button type="button" data-open-diagnostics>Diagnostics</button><button type="button" id="shopExit">Return to CAD</button></header><div class="shop-floor-grid"><div class="shop-scene"><canvas id="shopScene" aria-label="Interactive 3D workshop"></canvas><div class="shop-world-panels" id="shopWorldPanels" aria-hidden="true"></div><div class="shop-scene-tip">Tap a machine to approach · tap the floor to move · drag to look around</div></div><aside class="shop-controls"><div id="shopStationPanel"></div></aside></div>';
@@ -4132,6 +4132,44 @@ function activeCadMesh(){
  const candidate=snapshot?.mode==='cad'?snapshot.mesh:null;
  return candidate?.vertices?.length&&candidate?.faces?.length?candidate:null;
 }
+function meshDimensions(source){
+ if(!source?.vertices?.length)return null;
+ const bounds=source.vertices.reduce((b,p)=>({
+  min:b.min.map((v,i)=>Math.min(v,p[i])),max:b.max.map((v,i)=>Math.max(v,p[i]))
+ }),{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]});
+ if(!bounds.min.every(Number.isFinite)||!bounds.max.every(Number.isFinite))return null;
+ return {min:bounds.min,max:bounds.max,size:bounds.max.map((v,i)=>v-bounds.min[i])};
+}
+function axisDimension(dimensions,axis){return dimensions?dimensions.size[['x','y','z'].indexOf(axis)]:46;}
+function appendPartMesh(out,source,dimensions,origin,scale){
+ const center=[0,1].map(i=>(dimensions.min[i]+dimensions.max[i])/2),offset=out.vertices.length;
+ for(const p of source.vertices)out.vertices.push([
+  origin[0]+(p[0]-center[0])*scale,
+  origin[1]+(p[1]-center[1])*scale,
+  origin[2]+(p[2]-dimensions.min[2])*scale
+ ]);
+ for(let i=0;i<source.faces.length;i++){
+  out.faces.push(source.faces[i].map(index=>offset+index));
+  const color=source.faceColors?.[i];
+  out.faceColors.push(Array.isArray(color)&&color.length>=3?color:C.orange);
+ }
+}
+function convexHull(points){
+ const sorted=[...new Map(points.map(p=>[p[0].toFixed(4)+','+p[1].toFixed(4),p])).values()].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ if(sorted.length<3)return sorted;
+ const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+ const lower=[],upper=[];
+ for(const p of sorted){while(lower.length>1&&cross(lower.at(-2),lower.at(-1),p)<=0)lower.pop();lower.push(p);}
+ for(const p of sorted.slice().reverse()){while(upper.length>1&&cross(upper.at(-2),upper.at(-1),p)<=0)upper.pop();upper.push(p);}
+ lower.pop();upper.pop();return lower.concat(upper);
+}
+function appendLaserFootprint(out,source,dimensions,scale){
+ const hull=convexHull(source.vertices.map(p=>[p[0],p[1]]));if(hull.length<3)return;
+ const center=[(dimensions.min[0]+dimensions.max[0])/2,(dimensions.min[1]+dimensions.max[1])/2],offset=out.vertices.length;
+ for(const p of hull)out.vertices.push([3.32+(p[0]-center[0])*scale,2.28+(p[1]-center[1])*scale,.655]);
+ for(let i=1;i<hull.length-1;i++){out.faces.push([offset,offset+i,offset+i+1]);out.faceColors.push(C.green);}
+}
+
 function appendMachineMotion(target){
  const out=target;
  const box=(x,y,z,w,d,h,color)=>{
@@ -4152,23 +4190,12 @@ function appendMachineMotion(target){
 function sceneWithCadPreview(){
  const combined={vertices:mesh.vertices.slice(),faces:mesh.faces.slice(),faceColors:mesh.faceColors.slice()};
  appendMachineMotion(combined);
- const source=activeCadMesh();if(!source)return combined;
- const bounds=source.vertices.reduce((b,p)=>({
-  min:b.min.map((v,i)=>Math.min(v,p[i])),max:b.max.map((v,i)=>Math.max(v,p[i]))
- }),{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]});
- if(!bounds.min.every(Number.isFinite)||!bounds.max.every(Number.isFinite))return mesh;
- const mmToScene=1.42/220,center=[0,1].map(i=>(bounds.min[i]+bounds.max[i])/2);
- const bed=[3.23,-1.67,.86],offset=combined.vertices.length;
- for(const p of source.vertices)combined.vertices.push([
-  bed[0]+(p[0]-center[0])*mmToScene,
-  bed[1]+(p[1]-center[1])*mmToScene,
-  bed[2]+(p[2]-bounds.min[2])*mmToScene
- ]);
- for(let i=0;i<source.faces.length;i++){
-  combined.faces.push(source.faces[i].map(index=>offset+index));
-  const color=source.faceColors?.[i];
-  combined.faceColors.push(Array.isArray(color)&&color.length>=3?color:C.orange);
- }
+ const source=activeCadMesh(),dimensions=meshDimensions(source);if(!source||!dimensions)return combined;
+ const mmToScene=1.42/220;
+ // One CAD artifact follows the user through three stations: print, laser layout and bench inspection.
+ appendPartMesh(combined,source,dimensions,[3.23,-1.67,.86],mmToScene);
+ appendLaserFootprint(combined,source,dimensions,mmToScene);
+ appendPartMesh(combined,source,dimensions,[.10,1.80,1.22],mmToScene);
  return combined;
 }
 function makeWorldDisplay(id,title,lines,footer,ready=false){
@@ -4187,20 +4214,21 @@ function makeWorldDisplay(id,title,lines,footer,ready=false){
  element.querySelector('.shop-world-screen-foot').textContent=footer;
 }
 function updateWorldDisplayContent(){
- const b=state.bandsaw,printer=state.printer,laser=state.laser,bench=state.bench,hasCad=!!activeCadMesh();
+ const b=state.bandsaw,printer=state.printer,laser=state.laser,bench=state.bench,dimensions=meshDimensions(activeCadMesh()),hasCad=!!dimensions;
  makeWorldDisplay('bandsaw','BANDSAW · SETUP',[
   ['FENCE',b.fence+' mm'],['CLAMP',b.clamp?'SECURED':'OPEN'],['EXTRACTION',b.extraction?'ON':'OFF'],['BLADE POWER',b.power?'ON':'OFF']
  ],b.estop?'EMERGENCY STOP':b.fence===35&&b.clamp&&b.extraction?'READY':'SETUP REQUIRED',b.fence===35&&b.clamp&&b.extraction&&!b.estop);
  makeWorldDisplay('printer','KLIPPER · MAINSAIL',[
   ['HOTEND',printer.preheat?'205 °C':'22 °C'],['BED',printer.preheat?'60 °C':'22 °C'],['AXES',printer.homed?'HOMED':'NOT HOMED'],['FILE',hasCad?'CAD PREVIEW · UNSLICED':printer.queued?'enclosure.stl':'NO FILE']
  ],printer.preheat&&printer.homed&&printer.queued?'READY · NO G-CODE':'JOB NOT READY',printer.preheat&&printer.homed&&printer.queued);
+ const laserFits=!!dimensions&&dimensions.size[0]<=285&&dimensions.size[1]<=220;
  makeWorldDisplay('laser','GRBL · WORKCELL',[
-  ['LID',laser.lid?'CLOSED':'OPEN'],['EXTRACTION',laser.extraction?'ON':'OFF'],['FOCUS',laser.focus+' mm'],['FRAME',laser.framed?'CHECKED':'NOT CHECKED']
- ],laser.framed?'FRAME CHECKED · LASER INACTIVE':'SETUP REQUIRED',laser.framed);
- const benchFit=bench.measurement>=40&&bench.measurement<=46&&bench.clamped;
- makeWorldDisplay('bench','MEASURE · FIT',[
-  ['CALIPER',bench.measurement+' mm'],['CLAMP',bench.clamped?'SECURED':'OPEN'],['CAVITY','46 mm'],['FIT',benchFit?'MATCH':'ADJUST']
- ],benchFit?'FIT CHECK READY':'CHECK MEASUREMENT',benchFit);
+  ['LID',laser.lid?'CLOSED':'OPEN'],['EXTRACTION',laser.extraction?'ON':'OFF'],['CAD BED',dimensions?dimensions.size[0].toFixed(0)+'×'+dimensions.size[1].toFixed(0)+' mm':'NO PART'],['BED FIT',laserFits?'FITS':'CHECK SIZE']
+ ],laser.framed?'FRAME CHECKED · LASER INACTIVE':laserFits?'READY TO FRAME':'CAD PART NEEDED',laser.framed);
+ const benchTarget=axisDimension(dimensions,bench.axis||'x'),benchFit=Math.abs(bench.measurement-benchTarget)<=1&&bench.clamped;
+ makeWorldDisplay('bench','MEASURE · CALIPER',[
+  ['AXIS',(bench.axis||'x').toUpperCase()],['CALIPER',bench.measurement+' mm'],['CAD SIZE',dimensions?benchTarget.toFixed(1)+' mm':'46 mm blank'],['CLAMP',bench.clamped?'SECURED':'OPEN'],['MATCH',benchFit?'YES':'ADJUST']
+ ],benchFit?'MEASUREMENT MATCH':'CHECK READING',benchFit);
 }
 function projectWorldPoint(point,camera,rect){
  const relative=point.map((value,i)=>value-camera.eye[i]),depth=dot3(relative,camera.forward);
@@ -4329,28 +4357,53 @@ function renderPrinter(){
 function tempTile(label,value,unit){const d=document.createElement('div');d.className='shop-temp-tile';d.innerHTML='<small>'+label+'</small><strong>'+value+'<span>'+unit+'</span></strong>';return d;}
 function renderLaser(){
  const s=state.laser,wrap=document.createElement('div');wrap.className='shop-practice-task';
- const intro=document.createElement('p');intro.textContent='Enclosed workcell puzzle · verify the lid, extraction and focus setup before framing.';
+ const intro=document.createElement('p');intro.textContent='Enclosed workcell puzzle · the current CAD footprint is projected onto the honeycomb bed.';
+ const artifact=document.createElement('p');artifact.className='shop-artifact-status';
  const controls=document.createElement('div');controls.className='shop-control-bank';
  controls.append(makeSwitch('Lid closed',s.lid,v=>{s.lid=v;refresh();}).element,makeSwitch('Extraction',s.extraction,v=>{s.extraction=v;refresh();}).element);
  controls.append(makeDial('Focus reference',0,20,s.focus,' mm',v=>{s.focus=v;refresh();}));
- const frame=uiButton(s.framed?'Frame checked':'Frame job',()=>{if(ready()){s.framed=true;refresh();}},'shop-control-button');
+ const frame=uiButton('Frame job',()=>{if(ready()){s.framed=true;refresh();}},'shop-control-button');
  const stop=uiButton('Emergency stop',()=>{s.framed=false;refresh('Stop checked; job remains inactive.');},'shop-estop');
  const status=document.createElement('p');status.className='shop-panel-status';
- function ready(){return s.lid&&s.extraction&&s.focus===10;}
+ function job(){
+  const dimensions=meshDimensions(activeCadMesh());
+  const fits=!!dimensions&&dimensions.size[0]<=285&&dimensions.size[1]<=220;
+  return {dimensions,fits};
+ }
+ function ready(){const j=job();return s.lid&&s.extraction&&s.focus===10&&j.fits;}
  function refresh(message){
-  frame.disabled=!ready();status.textContent=message||(s.framed?'Frame preview recorded · no laser output':'Set lid, extraction and focus to enable framing.');
+  const j=job();
+  artifact.textContent=j.dimensions
+   ?'CAD footprint '+j.dimensions.size[0].toFixed(1)+' × '+j.dimensions.size[1].toFixed(1)+' mm · bed 285 × 220 mm · '+(j.fits?'fits':'oversize')
+   :'No CAD part loaded · open a design to place its outline on the bed.';
+  frame.disabled=!ready();frame.textContent=s.framed?'Frame checked':'Frame job';
+  status.textContent=message||(s.framed?'Frame preview recorded · no laser output':j.fits?'Close lid, enable extraction and set focus to 10 mm to frame the CAD part.':'Load a CAD part that fits the laser bed.');
   status.classList.toggle('ready',s.framed);syncWorldDisplays();
  }
- wrap.append(intro,card('Workcell controls',controls),card('Job controls',row(frame,stop)),status);panel.append(wrap);refresh();
+ wrap.append(intro,card('Live CAD workpiece',artifact),card('Workcell controls',controls),card('Job controls',row(frame,stop)),status);panel.append(wrap);refresh();
 }
 function renderBench(){
  const s=state.bench,wrap=document.createElement('div');wrap.className='shop-practice-task';
- const intro=document.createElement('p');intro.textContent='Fit-check puzzle · measure the blank, secure it, then compare it with the enclosure opening.';
+ const intro=document.createElement('p');intro.textContent='Caliper practice · inspect the actual CAD part on the bench and match its selected dimension.';
+ const artifact=document.createElement('p');artifact.className='shop-artifact-status';
  const controls=document.createElement('div');controls.className='shop-control-bank';
- controls.append(makeDial('Caliper reading',0,60,s.measurement,' mm',v=>{s.measurement=v;refresh();}),makeSwitch('Bench clamp',s.clamped,v=>{s.clamped=v;refresh();}).element);
+ const axis=document.createElement('select');axis.setAttribute('aria-label','Dimension to measure');
+ for(const [value,label] of [['x','X · width'],['y','Y · depth'],['z','Z · height']])axis.add(new Option(label,value));
+ axis.value=s.axis||'x';axis.addEventListener('change',()=>{s.axis=axis.value;refresh();});
+ controls.append(axis,makeDial('Caliper reading',0,250,s.measurement,' mm',v=>{s.measurement=v;refresh();}));
+ controls.append(makeSwitch('Bench clamp',s.clamped,v=>{s.clamped=v;refresh();}).element);
  const result=document.createElement('p');result.className='shop-panel-status';
- function refresh(){const ok=s.measurement>=40&&s.measurement<=46&&s.clamped;result.textContent=ok?'Fit check staged · inspect the 3 mm nominal clearance.':'Measure 40–46 mm and secure the practice blank.';result.classList.toggle('ready',ok);syncWorldDisplays();}
- wrap.append(intro,card('Bench tools',controls),card('Fit check',result));panel.append(wrap);refresh();
+ function refresh(){
+  const dimensions=meshDimensions(activeCadMesh()),target=axisDimension(dimensions,s.axis||'x'),accurate=Math.abs(s.measurement-target)<=1,ok=accurate&&s.clamped;
+  artifact.textContent=dimensions
+   ?'Part size X '+dimensions.size[0].toFixed(1)+' · Y '+dimensions.size[1].toFixed(1)+' · Z '+dimensions.size[2].toFixed(1)+' mm'
+   :'No CAD part loaded · measuring a 46 mm practice blank.';
+  result.textContent=ok
+   ?'Caliper matches '+(s.axis||'x').toUpperCase()+' within 1 mm · workpiece secured.'
+   :'Set the '+(s.axis||'x').toUpperCase()+' caliper reading to '+target.toFixed(1)+' mm and secure the workpiece.';
+  result.classList.toggle('ready',ok);syncWorldDisplays();
+ }
+ wrap.append(intro,card('Workpiece · live CAD',artifact),card('Caliper & clamp',controls),card('Measurement',result));panel.append(wrap);refresh();
 }
 function row(...items){const d=document.createElement('div');d.className='shop-action-row';d.append(...items);return d;}
 function buildScene(){
@@ -4370,7 +4423,9 @@ function buildScene(){
 }
 window.addEventListener('geometry-workspace-change',()=>{
  if(!sceneView)return;
- sceneView.update(sceneWithCadPreview(),null);sceneView.drawSoon();updateWorldDisplayContent();
+ if(active)renderStation();
+ else{sceneView.update(sceneWithCadPreview(),null);updateWorldDisplayContent();}
+ sceneView.drawSoon();
 });
 function close(){shell.hidden=true;if(versionHome&&versionButton)versionHome.append(versionButton);if(moveFrame)cancelAnimationFrame(moveFrame);}
 function open(){
