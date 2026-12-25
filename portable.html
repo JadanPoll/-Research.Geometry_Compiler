@@ -4996,14 +4996,14 @@ window.FrontierFEALinearStatic=Object.freeze({
 let worker=null,sequence=0;
 const pending=new Map();
 function workerSource(){
- const functions=[...FrontierFEAMesh.workerFunctions,...FrontierFEATet4.workerFunctions,...FrontierFEALinearStatic.workerFunctions];
+ const functions=[...window.FrontierFEAMesh.workerFunctions,...window.FrontierFEATet4.workerFunctions,...window.FrontierFEALinearStatic.workerFunctions];
  const declarations=functions.map(fn=>'const '+fn.name+'='+fn.toString()+';').join('\n');
  const handler=[
   'self.onmessage=event=>{',
   ' try{',
   '  const request=event.data;',
   '  const dependencies={fail,number,blockMesh,parseGmsh,makeMesh,inverse3,elementMatrix};',
-  '  const result=request.kind==="mesh"?makeMesh(request.input,dependencies):assembleAndSolve(request.input,dependencies);',
+  '  const result=request.kind==="mesh"?makeMesh(request.input,dependencies):solveStudy(request.input,dependencies);',
   '  self.postMessage({id:request.id,result});',
   ' }catch(error){self.postMessage({id:event.data.id,error:error.message||String(error)});}',
   '};'
@@ -5087,6 +5087,7 @@ shell.innerHTML=[
 '<footer class="mw-bottom"><div class="mw-results"><div class="mw-result-title" id="mwResultTitle">Analysis status</div><div class="mw-result-line" id="mwResult">Generate the 3D tetra mesh, then solve the linear elastic solid study.</div></div><div class="mw-status"><strong>Messages</strong><div id="mwMessages">Ready · local worker engine.</div></div></footer>'
 ].join('');
 document.body.append(shell);
+const $=id=>shell.querySelector('#'+id);
 return {shell,$,canvas:$('mwCanvas'),legend:$('mwLegend')};
 }
 window.FrontierMechanicalView=Object.freeze({create});
@@ -5099,7 +5100,8 @@ const scene=window.FrontierMechanicalScene.create(canvas,legend);
 let result=null,meshPreview=null,view='geometry',selected='geometry',gmsh='';
 function model(){return {length:Number($('mwLength').value),width:Number($('mwWidth').value),height:Number($('mwHeight').value),load:Number($('mwLoad').value),young:Number($('mwYoung').value),poisson:Number($('mwPoisson').value),nx:Number($('mwNX').value),ny:Number($('mwNY').value),nz:Number($('mwNZ').value),gmsh:$('mwGeometryMode').value==='gmsh'?gmsh:''};}
 function resize(){scene.resize();draw();}
-function draw(){scene.draw(result||meshPreview,view);}\nfunction say(s){$('mwMessages').textContent=s;}
+function draw(){scene.draw(result||meshPreview,view);}
+function say(s){$('mwMessages').textContent=s;}
 function changed(){result=null;meshPreview=null;view='geometry';$('mwViewLabel').textContent='Geometry';$('mwResultTitle').textContent='Analysis status';$('mwResult').textContent='Study changed; regenerate the volume mesh and solve again.';draw();}
 function updateControls(){const imported=$('mwGeometryMode').value==='gmsh';shell.querySelectorAll('.mw-dimension').forEach(x=>x.hidden=imported);$('mwGeometryNote').textContent=imported?(gmsh?'Imported Gmsh 2.2 ASCII · '+gmsh.split('\n').length+' lines. Coordinates treated as mm.':'Select a Gmsh 2.2 ASCII volume mesh (.msh). Supports linear 4-node tetrahedra.'):'Generated structured 3D block · six TET4 elements per cell.';$('mwSourceLabel').textContent=imported?'Gmsh TET4':'3D Block';$('mwOverlay').innerHTML=imported?'Imported tetrahedral solid<br>Fixed minimum-X face · loaded maximum-X face':'3D solid cantilever<br>Fixed X− face · downward Z load';}
 function generateMesh(){updateControls();$('mwMesh').disabled=true;say('Building the volume mesh and identifying end faces…');window.FrontierFEAEngine.mesh(model()).then(data=>{meshPreview=data;result=null;view='geometry';$('mwViewLabel').textContent='Mesh';$('mwResultTitle').textContent='Volume mesh';$('mwResult').textContent=data.source+' · '+data.elements.length+' TET4 elements · '+data.nodes.length+' nodes · '+data.fixedNodes.length+' fixed-face nodes · '+data.loadNodes.length+' loaded-face nodes';say('3D volume mesh ready. End conditions use global X faces.');draw();}).catch(e=>say('Mesh failed: '+(e.message||e))).finally(()=>{$('mwMesh').disabled=false;});}
