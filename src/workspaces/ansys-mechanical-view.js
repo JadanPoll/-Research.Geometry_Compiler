@@ -21,6 +21,7 @@ shell.innerHTML=[
 '<footer class="mw-bottom"><div class="mw-results"><div class="mw-result-title" id="mwResultTitle">Analysis status</div><div class="mw-result-line" id="mwResult">Generate the 3D tetra mesh, then solve the linear elastic solid study.</div></div><div class="mw-status"><strong>Messages</strong><div id="mwMessages">Ready · local worker engine.</div></div></footer>'
 ].join('');
 document.body.append(shell);
+const $=id=>shell.querySelector('#'+id);
 return {shell,$,canvas:$('mwCanvas'),legend:$('mwLegend')};
 }
 window.FrontierMechanicalView=Object.freeze({create});
