@@ -1,0 +1,17 @@
+(function(){
+'use strict';
+function create(canvas,legend){
+ const ctx=canvas.getContext('2d');
+ function resize(){const r=canvas.getBoundingClientRect(),d=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*d));canvas.height=Math.max(1,Math.round(r.height*d));ctx.setTransform(d,0,0,d,0,0);}
+ function bounds(nodes){const min=[0,1,2].map(a=>Math.min(...nodes.map(p=>p[a]))),max=[0,1,2].map(a=>Math.max(...nodes.map(p=>p[a])));return {min,max,span:max.map((v,a)=>v-min[a])};}
+ function projection(p,box,scale,origin,displacement,factor){const x=p[0]+displacement[0]*factor,y=p[1]+displacement[1]*factor,z=p[2]+displacement[2]*factor;return [origin[0]+((x-box.min[0])*.78+(y-box.min[1])*.48)*scale,origin[1]+((box.max[2]-z)*.88+(box.max[0]-x)*.18+(y-box.min[1])*.24)*scale];}
+ function stressColor(value,max){const level=value/(max||1);return 'hsl('+(225-225*level)+',78%,'+(42+8*level)+'%)';}
+ function layout(box,w,h){const rawW=box.span[0]*.78+box.span[1]*.48,rawH=box.span[2]*.88+box.span[0]*.18+box.span[1]*.24,scale=Math.min((w-90)/Math.max(rawW,1e-6),(h-90)/Math.max(rawH,1e-6));return {scale,origin:[(w-rawW*scale)/2,(h-rawH*scale)/2]};}
+ function drawFace(face,data,box,view,layoutInfo,factor){const pts=face.nodes.map(i=>projection(data.nodes[i],box,layoutInfo.scale,layoutInfo.origin,view==='deformation'&&data.displacements?data.displacements[i]:[0,0,0],factor));ctx.beginPath();ctx.moveTo(...pts[0]);ctx.lineTo(...pts[1]);ctx.lineTo(...pts[2]);ctx.closePath();ctx.fillStyle=view==='stress'&&data.stresses?stressColor(data.stresses[face.element].vm,data.maxStress):'#496579';ctx.fill();ctx.strokeStyle='#b0c1ca';ctx.lineWidth=.75;ctx.stroke();}
+ function drawMarks(data,box,layoutInfo){ctx.fillStyle='#f0a23d';for(const i of data.fixedNodes.slice(0,40)){const p=projection(data.nodes[i],box,layoutInfo.scale,layoutInfo.origin,[0,0,0],0);ctx.beginPath();ctx.arc(p[0],p[1],2.4,0,Math.PI*2);ctx.fill();}ctx.strokeStyle='#e05252';ctx.lineWidth=2;for(const i of data.loadNodes.slice(0,18)){const p=projection(data.nodes[i],box,layoutInfo.scale,layoutInfo.origin,[0,0,0],0);ctx.beginPath();ctx.moveTo(p[0],p[1]-11);ctx.lineTo(p[0],p[1]+5);ctx.lineTo(p[0]-3,p[1]+1);ctx.moveTo(p[0],p[1]+5);ctx.lineTo(p[0]+3,p[1]+1);ctx.stroke();}}
+ function legendText(data,view,factor){if(view==='stress'&&data.stresses)return 'Equivalent stress · 0 → '+data.maxStress.toPrecision(4)+' MPa';if(view==='deformation'&&data.displacements)return 'Deformation · magnified '+factor.toFixed(1)+'× · max '+data.maxDisplacement.toPrecision(4)+' mm';return data.source+' · '+data.elements.length+' tetrahedra · '+data.nodes.length+' nodes';}
+ function draw(data,view){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;ctx.clearRect(0,0,w,h);ctx.fillStyle='#1f2529';ctx.fillRect(0,0,w,h);if(!data){ctx.fillStyle='#bbc5cb';ctx.fillText('Generate a volume mesh to begin.',22,30);return;}const box=bounds(data.nodes),layoutInfo=layout(box,w,h),factor=data.displacements?Math.min(8,Math.max(1,Math.min(w,h)*.18/(data.maxDisplacement||1))):0;const faces=data.boundaryFaces.map(face=>({ ...face,depth:face.nodes.reduce((sum,i)=>sum+data.nodes[i][2],0)/3 })).sort((a,b)=>a.depth-b.depth);for(const face of faces)drawFace(face,data,box,view,layoutInfo,factor);drawMarks(data,box,layoutInfo);legend.textContent=legendText(data,view,factor);}
+ return Object.freeze({resize,draw});
+}
+window.FrontierMechanicalScene=Object.freeze({create});
+})();
