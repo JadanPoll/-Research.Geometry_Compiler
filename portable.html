@@ -8,7 +8,7 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
 .example-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:8px 0}.example-card{display:flex;flex-direction:column;gap:4px;text-align:left;align-items:flex-start;border:1px solid #b9c7d2;border-radius:8px;padding:10px;min-height:96px}.example-card:hover{border-color:#174f77}.example-card span{font-size:13px;color:#465c70}#commandResults{max-height:280px;overflow:auto}input{font:inherit;border:1px solid #b9c7d2;border-radius:8px;padding:9px;min-height:42px;max-width:100%}details details{padding:8px} [hidden]{display:none!important}
 </style>
 </head><body><main>
-<header><strong>CAD &amp; PCB engines</strong><button id="portableOpen">Open file</button><input id="portableFile" type="file" accept=".stl,.step,.stp,.json" hidden><a href="#repository" onclick="document.getElementById('repoPanel').open=true">GitHub files</a><button type="button" id="appVersion" class="app-version" aria-label="Geometry Compiler version">v0.4.2</button></header>
+<header><strong>CAD &amp; PCB engines</strong><button id="portableOpen">Open file</button><input id="portableFile" type="file" accept=".stl,.step,.stp,.json" hidden><a href="#repository" onclick="document.getElementById('repoPanel').open=true">GitHub files</a><button type="button" id="appVersion" class="app-version" aria-label="Geometry Compiler version">v0.5.0</button></header>
 <details id="repoPanel"><summary id="repository">GitHub repository</summary>
 <form id="repoForm" class="row"><input id="repoUrl" type="text" placeholder="github.com/owner/repo or file URL" aria-label="GitHub repository URL" style="flex:1;min-width:150px;padding:9px"><button class="primary">Browse</button></form>
 <small>Public repositories. Paste a repository, folder or file URL. Add ?ref=branch to specify a branch or commit.</small>
@@ -3885,6 +3885,7 @@ if(window.GeometryShopFloor)return;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const mesh={vertices:[],faces:[],faceColors:[]},faceStation=[];
+const MM_TO_SCENE=1.42/220,SAW_STOCK=[100,50,20],SAW_KERF_MM=1,SAW_TARGET_MM=35;
 const C={
  floor:[.29,.34,.36],wall:[.45,.49,.5],line:[.17,.2,.21],wood:[.56,.31,.14],
  woodLight:[.69,.44,.23],steel:[.45,.5,.53],dark:[.1,.13,.15],
@@ -4039,10 +4040,10 @@ const stations={
  laser:{name:'Enclosed laser cutter',subtitle:'GRBL · ENCLOSED WORKCELL',target:[3.32,2.15,1.1],distance:7.4}
 };
 const state={
- bandsaw:{fence:0,clamp:false,extraction:false,power:false,estop:false},
+ bandsaw:{fence:SAW_TARGET_MM+SAW_KERF_MM,clamp:false,extraction:false,power:false,estop:false,cutWidth:null,offcutWidth:null},
  printer:{preheat:false,homed:false,queued:false},
  laser:{lid:false,extraction:false,focus:0,framed:false,frameProgress:-1},
- bench:{clamped:false,measurement:20,axis:'x'}
+ bench:{clamped:false,measurement:20,axis:'x',workpiece:null}
 };
 const shell=document.createElement('section');shell.id='shopFloorExperience';shell.className='shop-floor-experience';shell.hidden=true;
 const shopSceneHTML='<header class="shop-floor-top"><div><strong>SHOP FLOOR</strong><span id="shopLocation">Workshop overview</span></div><span class="shop-sim-tag">PRACTICE SCENE · NO MACHINE CONNECTED</span><button type="button" data-open-diagnostics>Diagnostics</button><button type="button" id="shopExit">Return to CAD</button></header><div class="shop-floor-grid"><div class="shop-scene"><canvas id="shopScene" aria-label="Interactive 3D workshop"></canvas><div class="shop-world-panels" id="shopWorldPanels" aria-hidden="true"></div><div class="shop-scene-tip">Tap a machine to approach · tap the floor to move · drag to look around</div></div><aside class="shop-controls"><div id="shopStationPanel"></div></aside></div>';
@@ -4159,6 +4160,12 @@ function meshDimensions(source){
  return {min:bounds.min,max:bounds.max,size:bounds.max.map((v,i)=>v-bounds.min[i])};
 }
 function axisDimension(dimensions,axis){return dimensions?dimensions.size[['x','y','z'].indexOf(axis)]:46;}
+function benchWorkpiece(){
+ const stock=state.bench.workpiece;
+ if(stock)return {name:stock.kind,dimensions:{size:stock.size}};
+ const dimensions=meshDimensions(activeCadMesh());
+ return dimensions?{name:'active CAD part',dimensions}:{name:'46 mm practice blank',dimensions:{size:[46,50,20]}};
+}
 function appendPartMesh(out,source,dimensions,origin,scale){
  const center=[0,1].map(i=>(dimensions.min[i]+dimensions.max[i])/2),offset=out.vertices.length;
  for(const p of source.vertices)out.vertices.push([
@@ -4218,9 +4225,22 @@ function appendMachineMotion(target,laserPath){
   for(let i=0;i<faces.length;i++){out.faces.push(faces[i].map(k=>n+k));out.faceColors.push(faceColor(color,shades[i]));}
  };
  // Fence position is the same setting shown on the station dial: the workpiece sees it move.
- const fenceX=-5.08+1.60*state.bandsaw.fence/100;
+ const fenceX=-4.21-state.bandsaw.fence*MM_TO_SCENE;
  box(fenceX,-2.46,1.34,.12,1.08,.20,C.steel);
  box(fenceX+.025,-2.43,1.55,.07,.13,.07,C.orange);
+ const saw=state.bandsaw,stockX=-4.21-SAW_STOCK[0]*MM_TO_SCENE,stockY=-2.30,stockZ=1.36;
+ const stockDepth=SAW_STOCK[1]*MM_TO_SCENE,stockHeight=SAW_STOCK[2]*MM_TO_SCENE;
+ if(saw.cutWidth===null)box(stockX,stockY,stockZ,SAW_STOCK[0]*MM_TO_SCENE,stockDepth,stockHeight,C.woodLight);
+ else{
+  const kerf=SAW_KERF_MM*MM_TO_SCENE,pieceWidth=saw.cutWidth*MM_TO_SCENE,offcutWidth=saw.offcutWidth*MM_TO_SCENE;
+  if(pieceWidth>kerf)box(-4.21-pieceWidth,stockY,stockZ,pieceWidth-kerf,stockDepth,stockHeight,C.woodLight);
+  if(offcutWidth>kerf)box(stockX,stockY,stockZ,offcutWidth-kerf,stockDepth,stockHeight,C.wood);
+ }
+ const benchStock=state.bench.workpiece;
+ if(benchStock||!activeCadMesh()){
+  const size=benchStock?.size||[46,50,20];
+  box(.10,1.80,1.22,size[0]*MM_TO_SCENE,size[1]*MM_TO_SCENE,size[2]*MM_TO_SCENE,benchStock?C.woodLight:C.wood);
+ }
  // The print head travels to a visible home position when the axes are homed.
  const headX=state.printer.homed?2.93:3.55;
  box(headX,-2.30,1.73,.25,.18,.25,C.orange);
@@ -4237,11 +4257,11 @@ function sceneWithCadPreview(){
  const source=activeCadMesh(),dimensions=meshDimensions(source),laserPath=laserFootprint(source,dimensions);
  appendMachineMotion(combined,laserPath);
  if(!source||!dimensions)return combined;
- const mmToScene=1.42/220;
+ const mmToScene=MM_TO_SCENE;
  // One CAD artifact follows the user through three stations: print, laser layout and bench inspection.
  appendPartMesh(combined,source,dimensions,[3.23,-1.67,.86],mmToScene);
  appendLaserFootprint(combined,laserPath);
- appendPartMesh(combined,source,dimensions,[.10,1.80,1.22],mmToScene);
+ if(!state.bench.workpiece)appendPartMesh(combined,source,dimensions,[.10,1.80,1.22],mmToScene);
  return combined;
 }
 function makeWorldDisplay(id,title,lines,footer,ready=false){
@@ -4260,10 +4280,11 @@ function makeWorldDisplay(id,title,lines,footer,ready=false){
  element.querySelector('.shop-world-screen-foot').textContent=footer;
 }
 function updateWorldDisplayContent(){
- const b=state.bandsaw,printer=state.printer,laser=state.laser,bench=state.bench,dimensions=meshDimensions(activeCadMesh()),hasCad=!!dimensions;
+ const b=state.bandsaw,printer=state.printer,laser=state.laser,bench=state.bench,dimensions=meshDimensions(activeCadMesh()),hasCad=!!dimensions,benchPart=benchWorkpiece();
+ const sawSafe=b.clamp&&b.extraction&&!b.estop;
  makeWorldDisplay('bandsaw','BANDSAW · SETUP',[
-  ['FENCE',b.fence+' mm'],['CLAMP',b.clamp?'SECURED':'OPEN'],['EXTRACTION',b.extraction?'ON':'OFF'],['BLADE POWER',b.power?'ON':'OFF']
- ],b.estop?'EMERGENCY STOP':b.fence===35&&b.clamp&&b.extraction?'READY':'SETUP REQUIRED',b.fence===35&&b.clamp&&b.extraction&&!b.estop);
+  ['FENCE',b.fence+' mm'],['CLAMP',b.clamp?'SECURED':'OPEN'],['EXTRACTION',b.extraction?'ON':'OFF'],['BLADE',b.power?'ON':'OFF'],['PART',b.cutWidth===null?'RAW STOCK':b.cutWidth+' mm CUT']
+ ],b.estop?'EMERGENCY STOP':b.cutWidth!==null?'CUT COMPLETE':sawSafe?'READY TO CUT':'SETUP REQUIRED',sawSafe&&b.power);
  makeWorldDisplay('printer','KLIPPER · MAINSAIL',[
   ['HOTEND',printer.preheat?'205 °C':'22 °C'],['BED',printer.preheat?'60 °C':'22 °C'],['AXES',printer.homed?'HOMED':'NOT HOMED'],['FILE',hasCad?'CAD PREVIEW · UNSLICED':printer.queued?'enclosure.stl':'NO FILE']
  ],printer.preheat&&printer.homed&&printer.queued?'READY · NO G-CODE':'JOB NOT READY',printer.preheat&&printer.homed&&printer.queued);
@@ -4271,9 +4292,9 @@ function updateWorldDisplayContent(){
  makeWorldDisplay('laser','GRBL · WORKCELL',[
   ['LID',laser.lid?'CLOSED':'OPEN'],['EXTRACTION',laser.extraction?'ON':'OFF'],['CAD BED',dimensions?dimensions.size[0].toFixed(0)+'×'+dimensions.size[1].toFixed(0)+' mm':'NO PART'],['BED FIT',laserFits?'FITS':'CHECK SIZE']
  ],laser.framed?'FRAME CHECKED · LASER INACTIVE':laserFits?'READY TO FRAME':'CAD PART NEEDED',laser.framed);
- const benchTarget=axisDimension(dimensions,bench.axis||'x'),benchFit=Math.abs(bench.measurement-benchTarget)<=1&&bench.clamped;
+ const benchTarget=axisDimension(benchPart.dimensions,bench.axis||'x'),benchFit=Math.abs(bench.measurement-benchTarget)<=1&&bench.clamped;
  makeWorldDisplay('bench','MEASURE · CALIPER',[
-  ['AXIS',(bench.axis||'x').toUpperCase()],['CALIPER',bench.measurement+' mm'],['CAD SIZE',dimensions?benchTarget.toFixed(1)+' mm':'46 mm blank'],['CLAMP',bench.clamped?'SECURED':'OPEN'],['MATCH',benchFit?'YES':'ADJUST']
+  ['PART',benchPart.name.toUpperCase()],['AXIS',(bench.axis||'x').toUpperCase()],['CALIPER',bench.measurement+' mm'],['SIZE',benchTarget.toFixed(1)+' mm'],['MATCH',benchFit?'YES':'ADJUST']
  ],benchFit?'MEASUREMENT MATCH':'CHECK READING',benchFit);
 }
 function projectWorldPoint(point,camera,rect){
@@ -4345,23 +4366,41 @@ function makeProjectLink(){
 }
 function renderBandsaw(){
  const s=state.bandsaw,wrap=document.createElement('div'),controls=document.createElement('div');wrap.className='shop-practice-task';
- const intro=document.createElement('p');intro.textContent='Setup puzzle · stage a straight cut, then leave the machine isolated for review.';
- const fence=makeDial('Fence setting',0,100,s.fence,' mm',v=>{s.fence=v;refresh();});
+ const intro=document.createElement('p');intro.textContent='Cut a real 35 mm practice blank. Set the fence to 36 mm to account for the 1 mm kerf.';
+ const fence=makeDial('Fence from blade',0,100,s.fence,' mm',v=>{s.fence=v;refresh();});
  controls.className='shop-control-bank';controls.append(fence,
   makeSwitch('Work clamp',s.clamp,v=>{s.clamp=v;refresh();}).element,
   makeSwitch('Dust extraction',s.extraction,v=>{s.extraction=v;refresh();}).element);
- const power=uiButton(s.power?'Power isolated':'Power off',()=>{if(ready()&&!s.estop)s.power=!s.power;refresh();},'shop-power');
- const stop=uiButton(s.estop?'Reset emergency stop':'Emergency stop',()=>{s.estop=!s.estop;if(s.estop)s.power=false;refresh();},'shop-estop');
- const task=document.createElement('ol');task.className='shop-checklist';
- function line(ok,text){const li=document.createElement('li');li.className=ok?'done':'';li.textContent=(ok?'✓ ':'○ ')+text;task.append(li);}
- function ready(){return s.fence===35&&s.clamp&&s.extraction&&!s.estop;}
- function refresh(){
-  task.replaceChildren();line(s.fence===35,'Set fence to 35 mm');line(s.clamp,'Secure the practice stock');line(s.extraction,'Enable dust extraction');
-  power.disabled=!ready()&&!s.power;power.textContent=s.power?'Power on · simulated':'Power off';
-  setPanelStatus(s.estop?'Emergency stop engaged':ready()?'Setup ready for review':'Setup incomplete',ready()&&!s.estop);syncWorldDisplays();
+ const power=uiButton('Power on',()=>{if(safe()&&s.cutWidth===null)s.power=!s.power;refresh();},'shop-power');
+ const cut=uiButton('Cut stock',makeCut,'shop-control-button');
+ const carry=uiButton('Carry piece to bench',carryToBench,'shop-control-button');
+ const fresh=uiButton('Load fresh stock',loadFreshStock,'shop-control-button');
+ const status=document.createElement('p');status.className='shop-panel-status';
+ const material=document.createElement('p');material.className='shop-artifact-status';
+ function safe(){return s.clamp&&s.extraction&&!s.estop;}
+ function makeCut(){
+  if(!safe()||!s.power||s.cutWidth!==null)return;
+  s.cutWidth=Math.max(1,s.fence-SAW_KERF_MM);s.offcutWidth=Math.max(0,SAW_STOCK[0]-s.fence);s.power=false;refresh();
  }
- wrap.append(intro,card('Machine controls',controls),card('Power & stop',row(power,stop)),card('Setup objective',task));
- const note=document.createElement('p');note.className='shop-panel-status';wrap.append(note);panel.append(wrap);refresh();
+ function carryToBench(){
+  if(s.cutWidth===null)return;
+  state.bench.workpiece={kind:'bandsaw cut blank',size:[s.cutWidth,SAW_STOCK[1],SAW_STOCK[2]],fence:s.fence,kerf:SAW_KERF_MM};
+  state.bench.measurement=20;approach('bench');
+ }
+ function loadFreshStock(){s.cutWidth=null;s.offcutWidth=null;s.power=false;refresh();}
+ function refresh(){
+  if(!safe())s.power=false;
+  const cutDone=s.cutWidth!==null;
+  material.textContent=cutDone
+   ?'Cut piece '+s.cutWidth+' × '+SAW_STOCK[1]+' × '+SAW_STOCK[2]+' mm · offcut '+s.offcutWidth+' mm · kerf '+SAW_KERF_MM+' mm'
+   :'Stock '+SAW_STOCK.join(' × ')+' mm · target piece '+SAW_TARGET_MM+' mm · fence target '+(SAW_TARGET_MM+SAW_KERF_MM)+' mm';
+  power.textContent=s.power?'Power off':'Power on';power.disabled=!safe()||cutDone;
+  power.setAttribute('aria-pressed',String(s.power));
+  cut.disabled=!safe()||!s.power||cutDone;carry.disabled=!cutDone;fresh.disabled=!cutDone;
+  status.textContent=s.estop?'Emergency stop engaged':cutDone?'Cut complete · carry the piece to the bench to measure it.':!s.clamp?'Clamp the stock before cutting.':!s.extraction?'Enable dust extraction before cutting.':s.fence===SAW_TARGET_MM+SAW_KERF_MM?'Setup ready · power the blade, then cut.':'Fence is '+s.fence+' mm · finished piece will be '+Math.max(1,s.fence-SAW_KERF_MM)+' mm.';
+  status.classList.toggle('ready',safe()&&s.power);syncWorldDisplays();
+ }
+ wrap.append(intro,card('Machine controls',controls),card('Blade power & cut',row(power,cut)),card('Material flow',row(carry,fresh)),card('Workpiece result',material),status);panel.append(wrap);refresh();
 }
 const TRIDENT_EMBED_URL='https://psych0h3ad.github.io/3d-print-rig/embed/?machine=voron_trident_300&v=1&viewer=trident.html&theme=light';
 function printerModelEmbed(){
@@ -4445,7 +4484,7 @@ function renderLaser(){
 }
 function renderBench(){
  const s=state.bench,wrap=document.createElement('div');wrap.className='shop-practice-task';
- const intro=document.createElement('p');intro.textContent='Caliper practice · inspect the actual CAD part on the bench and match its selected dimension.';
+ const intro=document.createElement('p');intro.textContent='Measure the part that arrived here. Match one axis within 1 mm, then secure it.';
  const artifact=document.createElement('p');artifact.className='shop-artifact-status';
  const controls=document.createElement('div');controls.className='shop-control-bank';
  const axis=document.createElement('select');axis.setAttribute('aria-label','Dimension to measure');
@@ -4455,16 +4494,14 @@ function renderBench(){
  controls.append(makeSwitch('Bench clamp',s.clamped,v=>{s.clamped=v;refresh();}).element);
  const result=document.createElement('p');result.className='shop-panel-status';
  function refresh(){
-  const dimensions=meshDimensions(activeCadMesh()),target=axisDimension(dimensions,s.axis||'x'),accurate=Math.abs(s.measurement-target)<=1,ok=accurate&&s.clamped;
-  artifact.textContent=dimensions
-   ?'Part size X '+dimensions.size[0].toFixed(1)+' · Y '+dimensions.size[1].toFixed(1)+' · Z '+dimensions.size[2].toFixed(1)+' mm'
-   :'No CAD part loaded · measuring a 46 mm practice blank.';
+  const part=benchWorkpiece(),dimensions=part.dimensions,target=axisDimension(dimensions,s.axis||'x'),accurate=Math.abs(s.measurement-target)<=1,ok=accurate&&s.clamped;
+  artifact.textContent=part.name+' · '+dimensions.size.map(v=>v.toFixed(1)).join(' × ')+' mm';
   result.textContent=ok
    ?'Caliper matches '+(s.axis||'x').toUpperCase()+' within 1 mm · workpiece secured.'
    :'Set the '+(s.axis||'x').toUpperCase()+' caliper reading to '+target.toFixed(1)+' mm and secure the workpiece.';
   result.classList.toggle('ready',ok);syncWorldDisplays();
  }
- wrap.append(intro,card('Workpiece · live CAD',artifact),card('Caliper & clamp',controls),card('Measurement',result));panel.append(wrap);refresh();
+ wrap.append(intro,card('Workpiece · from the shop floor',artifact),card('Caliper & clamp',controls),card('Measurement',result));panel.append(wrap);refresh();
 }
 function row(...items){const d=document.createElement('div');d.className='shop-action-row';d.append(...items);return d;}
 function buildScene(){
