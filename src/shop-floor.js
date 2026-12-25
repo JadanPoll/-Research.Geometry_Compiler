@@ -321,6 +321,26 @@ function renderBandsaw(){
  wrap.append(intro,card('Machine controls',controls),card('Power & stop',row(power,stop)),card('Setup objective',task));
  const note=document.createElement('p');note.className='shop-panel-status';wrap.append(note);panel.append(wrap);refresh();
 }
+const TRIDENT_EMBED_URL='https://psych0h3ad.github.io/3d-print-rig/embed/?machine=voron_trident_300&v=1&viewer=trident.html&theme=light';
+function printerModelEmbed(){
+ const details=document.createElement('details');details.className='shop-printer-model';
+ const summary=document.createElement('summary');summary.textContent='Explore detailed VORON Trident 300';
+ const note=document.createElement('p');note.textContent='Interactive printer assembly · drag to orbit, pinch to zoom. Loads only when opened.';
+ const stage=document.createElement('div');stage.className='shop-printer-model-stage';
+ const credit=document.createElement('a');credit.href='https://github.com/Psych0h3ad/3d-print-rig';credit.target='_blank';credit.rel='noopener noreferrer';credit.textContent='3D Print Rig source and credits';
+ details.append(summary,note,stage,credit);
+ let loaded=false;
+ details.addEventListener('toggle',()=>{
+  if(!details.open||loaded)return;
+  loaded=true;
+  const frame=document.createElement('iframe');frame.title='Interactive VORON Trident 300 printer model';
+  frame.src=TRIDENT_EMBED_URL;frame.loading='lazy';frame.allow='fullscreen';
+  frame.referrerPolicy='strict-origin-when-cross-origin';
+  frame.style.cssText='display:block;width:100%;height:min(68vh,540px);min-height:360px;border:0;border-radius:8px;background:#eef1f1';
+  stage.append(frame);
+ });
+ return details;
+}
 function renderPrinter(){
  const s=state.printer,wrap=document.createElement('div');wrap.className='shop-practice-task';
  const screen=document.createElement('div');screen.className='shop-mainsail-screen';
@@ -336,7 +356,7 @@ function renderPrinter(){
  const checks=document.createElement('ol');checks.className='shop-checklist';
  checks.innerHTML='<li class="'+(s.preheat?'done':'')+'">Preheat target '+(s.preheat?'✓':'○')+'</li><li class="'+(s.homed?'done':'')+'">Home axes '+(s.homed?'✓':'○')+'</li><li class="'+(s.queued?'done':'')+'">Select model file '+(s.queued?'✓':'○')+'</li><li>Slice to G-code · not implemented</li>';
  const status=document.createElement('p');status.className='shop-panel-status';status.textContent=s.preheat&&s.homed&&s.queued?'Machine staged; no G-code is available to print.':'Setup in progress';
- wrap.append(intro,card('Klipper console · Mainsail-style',screen),card('Controls',controls),card('Job readiness',checks),status);panel.append(wrap);
+ wrap.append(intro,card('Detailed printer assembly',printerModelEmbed()),card('Klipper console · Mainsail-style',screen),card('Controls',controls),card('Job readiness',checks),status);panel.append(wrap);
 }
 function tempTile(label,value,unit){const d=document.createElement('div');d.className='shop-temp-tile';d.innerHTML='<small>'+label+'</small><strong>'+value+'<span>'+unit+'</span></strong>';return d;}
 function renderLaser(){
