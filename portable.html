@@ -8,7 +8,7 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
 .example-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:8px 0}.example-card{display:flex;flex-direction:column;gap:4px;text-align:left;align-items:flex-start;border:1px solid #b9c7d2;border-radius:8px;padding:10px;min-height:96px}.example-card:hover{border-color:#174f77}.example-card span{font-size:13px;color:#465c70}#commandResults{max-height:280px;overflow:auto}input{font:inherit;border:1px solid #b9c7d2;border-radius:8px;padding:9px;min-height:42px;max-width:100%}details details{padding:8px} [hidden]{display:none!important}
 </style>
 </head><body><main>
-<header><strong>CAD &amp; PCB engines</strong><button id="portableOpen">Open file</button><input id="portableFile" type="file" accept=".stl,.step,.stp,.json" hidden><a href="#repository" onclick="document.getElementById('repoPanel').open=true">GitHub files</a><button type="button" id="appVersion" class="app-version" aria-label="Geometry Compiler version">v0.2.9</button></header>
+<header><strong>CAD &amp; PCB engines</strong><button id="portableOpen">Open file</button><input id="portableFile" type="file" accept=".stl,.step,.stp,.json" hidden><a href="#repository" onclick="document.getElementById('repoPanel').open=true">GitHub files</a><button type="button" id="appVersion" class="app-version" aria-label="Geometry Compiler version">v0.3.0</button></header>
 <details id="repoPanel"><summary id="repository">GitHub repository</summary>
 <form id="repoForm" class="row"><input id="repoUrl" type="text" placeholder="github.com/owner/repo or file URL" aria-label="GitHub repository URL" style="flex:1;min-width:150px;padding:9px"><button class="primary">Browse</button></form>
 <small>Public repositories. Paste a repository, folder or file URL. Add ?ref=branch to specify a branch or commit.</small>
@@ -3964,6 +3964,72 @@ addBox(2.42,1.57,.55,1.85,.12,.85,C.dark,'laser');
 addBox(3.4,1.35,.55,.1,.1,.7,C.red,'laser');
 addBox(4.3,1.78,.67,.14,.34,.48,C.dark,'laser');
 addBox(4.45,1.82,.76,.04,.25,.3,C.green,'laser');
+// Detailed machine geometry · lightweight native meshes shared with the room renderer.
+// Bandsaw: wheel housings, hubs, blade guide, table tracks and a stock stop.
+addDiskY(-4.1,-2.51,2.12,.39,.09,C.dark,'bandsaw');
+addDiskY(-4.1,-2.61,2.12,.25,.07,C.steel,'bandsaw');
+addDiskY(-4.1,-2.70,2.12,.10,.05,C.orange,'bandsaw');
+addDiskY(-4.1,-2.51,.88,.39,.09,C.dark,'bandsaw');
+addDiskY(-4.1,-2.61,.88,.25,.07,C.steel,'bandsaw');
+addDiskY(-4.1,-2.70,.88,.10,.05,C.orange,'bandsaw');
+addBox(-4.34,-2.47,1.22,.26,.12,.16,C.dark,'bandsaw');
+addBox(-5.16,-2.52,1.33,1.72,.045,.025,C.dark,'bandsaw');
+addBox(-5.16,-1.30,1.33,1.72,.045,.025,C.dark,'bandsaw');
+addBox(-4.96,-2.45,1.33,.08,1.08,.17,C.steel,'bandsaw');
+addBox(-4.92,-2.41,1.36,.22,.12,.06,C.orange,'bandsaw');
+addBox(-4.70,-2.43,1.27,.08,.20,.12,C.blueLight,'bandsaw');
+// Printer: aluminum extrusion rails, clear front doors, bed texture, gantry, toolhead, spool.
+for(const z of [.56,2.78]){
+ addBox(2.32,-2.48,z,1.85,.10,.10,C.dark,'printer');
+ addBox(2.32,-.98,z,1.85,.10,.10,C.dark,'printer');
+ addBox(2.32,-2.38,z, .08,1.40,.10,C.steel,'printer');
+ addBox(4.09,-2.38,z, .08,1.40,.10,C.steel,'printer');
+}
+addBox(2.47,-2.46,.68,.72,.025,2.02,C.glass,'printer');
+addBox(3.23,-2.46,.68,.72,.025,2.02,C.glass,'printer');
+addBox(3.19,-2.49,.68,.055,.045,2.02,C.dark,'printer');
+addBox(2.55,-2.50,1.72,1.42,.11,.10,C.steel,'printer');
+addBox(2.68,-2.38,1.68,1.18,.08,.07,C.blueLight,'printer');
+addBox(2.63,-2.22,.88,1.22,.035,.025,C.white,'printer');
+for(let i=1;i<8;i++)addBox(2.63+i*.15,-2.22,.88,.012,1.12,.012,C.steel,'printer');
+for(let i=1;i<7;i++)addBox(2.64,-2.22+i*.15,.88,1.20,.012,.012,C.steel,'printer');
+addBox(2.70,-1.02,1.93,1.18,.07,.07,C.dark,'printer');
+addBox(3.55,-1.00,1.82,.18,.16,.31,C.orange,'printer');
+addBox(3.59,-1.02,1.59,.10,.10,.22,C.steel,'printer');
+addBox(3.61,-1.04,1.52,.055,.055,.08,C.orange,'printer');
+addBox(2.29,-1.12,2.35,.20,.20,.24,C.dark,'printer');
+addBox(4.06,-1.12,2.35,.20,.20,.24,C.dark,'printer');
+addBox(3.05,-.78,2.12,.70,.10,.10,C.dark,'printer');
+addDiskY(3.40,-.62,2.38,.39,.11,C.dark,'printer');
+addDiskY(3.40,-.49,2.38,.28,.08,C.orange,'printer');
+addDiskY(3.40,-.39,2.38,.13,.06,C.dark,'printer');
+addBox(3.34,-.82,2.38,.12,.22,.12,C.steel,'printer');
+// Laser: enclosure framing, layered honeycomb bed, gantry, head and extraction fan.
+addBox(2.20,1.46,.45,.10,1.66,1.23,C.dark,'laser');
+addBox(4.42,1.46,.45,.10,1.66,1.23,C.dark,'laser');
+addBox(2.20,1.46,1.62,2.32,.10,.12,C.dark,'laser');
+addBox(2.34,1.58,.58,1.90,1.42,.035,C.steel,'laser');
+for(let i=0;i<12;i++)addBox(2.40+i*.15,1.60,.62,.018,1.36,.018,C.dark,'laser');
+for(let i=0;i<9;i++)addBox(2.40,1.66+i*.15,.62,1.77,.018,.018,C.dark,'laser');
+addBox(2.35,1.62,1.42,1.92,.08,.08,C.blueLight,'laser');
+addBox(3.15,1.65,1.34,.22,.18,.24,C.dark,'laser');
+addBox(3.22,1.68,1.28,.08,.08,.08,C.orange,'laser');
+addBox(3.05,1.57,1.58,.18,.07,.10,C.steel,'laser');
+addBox(4.28,2.68,1.12,.20,.12,.22,C.dark,'laser');
+addDiskY(4.39,2.55,1.24,.18,.09,C.steel,'laser');
+addDiskY(4.39,2.44,1.24,.10,.06,C.dark,'laser');
+// Bench: vise, measuring caliper, PCB work mat and a small tool tray.
+addBox(-1.61,1.55,1.18,.58,.16,.12,C.dark,'bench');
+addBox(-1.51,1.48,1.30,.07,.30,.12,C.steel,'bench');
+addBox(-1.45,1.48,1.40,.10,.30,.035,C.orange,'bench');
+addBox(-.65,1.40,1.19,.64,.36,.025,C.green,'bench');
+addBox(-.59,1.46,1.22,.52,.24,.025,C.dark,'bench');
+addBox(-.53,1.52,1.25,.12,.12,.025,C.blueLight,'bench');
+for(const x of [-.75,-.58,-.41])addBox(x,1.67,1.25,.05,.025,.02,C.orange,'bench');
+addBox(.82,1.50,1.19,.47,.25,.04,C.dark,'bench');
+addBox(.85,1.53,1.23,.41,.19,.02,C.steel,'bench');
+addBox(1.04,1.42,1.25,.035,.48,.025,C.orange,'bench');
+addBox(1.20,1.48,1.23,.08,.09,.18,C.blue,'bench');
 // High visibility aisle waypoints
 for(const [x,y] of [[-4.1,.1],[0,0],[3.3,.2],[3.3,3.75]])addBox(x-.32,y-.32,.015,.64,.64,.025,C.orange,null);
 const stations={
@@ -4066,15 +4132,33 @@ function activeCadMesh(){
  const candidate=snapshot?.mode==='cad'?snapshot.mesh:null;
  return candidate?.vertices?.length&&candidate?.faces?.length?candidate:null;
 }
+function appendMachineMotion(target){
+ const out=target;
+ const box=(x,y,z,w,d,h,color)=>{
+  const n=out.vertices.length,faces=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],shades=[.68,1,.82,.9,.76,.85];
+  out.vertices.push([x,y,z],[x+w,y,z],[x+w,y+d,z],[x,y+d,z],[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]);
+  for(let i=0;i<faces.length;i++){out.faces.push(faces[i].map(k=>n+k));out.faceColors.push(faceColor(color,shades[i]));}
+ };
+ // Fence position is the same setting shown on the station dial: the workpiece sees it move.
+ const fenceX=-5.08+1.60*state.bandsaw.fence/100;
+ box(fenceX,-2.46,1.34,.12,1.08,.20,C.steel);
+ box(fenceX+.025,-2.43,1.55,.07,.13,.07,C.orange);
+ // The print head travels to a visible home position when the axes are homed.
+ const headX=state.printer.homed?2.93:3.55;
+ box(headX,-2.30,1.73,.25,.18,.25,C.orange);
+ box(headX+.08,-2.33,1.63,.09,.12,.12,C.steel);
+ box(headX+.105,-2.34,1.58,.04,.06,.06,C.orange);
+}
 function sceneWithCadPreview(){
- const source=activeCadMesh();if(!source)return mesh;
+ const combined={vertices:mesh.vertices.slice(),faces:mesh.faces.slice(),faceColors:mesh.faceColors.slice()};
+ appendMachineMotion(combined);
+ const source=activeCadMesh();if(!source)return combined;
  const bounds=source.vertices.reduce((b,p)=>({
   min:b.min.map((v,i)=>Math.min(v,p[i])),max:b.max.map((v,i)=>Math.max(v,p[i]))
  }),{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]});
  if(!bounds.min.every(Number.isFinite)||!bounds.max.every(Number.isFinite))return mesh;
  const mmToScene=1.42/220,center=[0,1].map(i=>(bounds.min[i]+bounds.max[i])/2);
- const bed=[3.23,-1.67,.86],offset=mesh.vertices.length;
- const combined={vertices:mesh.vertices.slice(),faces:mesh.faces.slice(),faceColors:mesh.faceColors.slice()};
+ const bed=[3.23,-1.67,.86],offset=combined.vertices.length;
  for(const p of source.vertices)combined.vertices.push([
   bed[0]+(p[0]-center[0])*mmToScene,
   bed[1]+(p[1]-center[1])*mmToScene,
@@ -4157,7 +4241,10 @@ function positionWorldDisplay(){
  if(!transform){spec.element.hidden=true;return;}
  spec.element.hidden=false;spec.element.style.transform=transform;
 }
-function syncWorldDisplays(){updateWorldDisplayContent();positionWorldDisplay();}
+function syncWorldDisplays(){
+ updateWorldDisplayContent();positionWorldDisplay();
+ if(sceneView)sceneView.update(sceneWithCadPreview(),null);
+}
 function scheduleWorldDisplayPosition(){requestAnimationFrame(positionWorldDisplay);}
 
 function renderStation(){
