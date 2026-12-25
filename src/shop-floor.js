@@ -300,14 +300,36 @@ function convexHull(points){
  for(const p of sorted.slice().reverse()){while(upper.length>1&&cross(upper.at(-2),upper.at(-1),p)<=0)upper.pop();upper.push(p);}
  lower.pop();upper.pop();return lower.concat(upper);
 }
-function appendLaserFootprint(out,source,dimensions,scale){
- const hull=convexHull(source.vertices.map(p=>[p[0],p[1]]));if(hull.length<3)return;
- const center=[(dimensions.min[0]+dimensions.max[0])/2,(dimensions.min[1]+dimensions.max[1])/2],offset=out.vertices.length;
- for(const p of hull)out.vertices.push([3.32+(p[0]-center[0])*scale,2.28+(p[1]-center[1])*scale,.655]);
- for(let i=1;i<hull.length-1;i++){out.faces.push([offset,offset+i,offset+i+1]);out.faceColors.push(C.green);}
+function laserFootprint(source,dimensions){
+ if(!source||!dimensions)return null;
+ const hull=convexHull(source.vertices.map(p=>[p[0],p[1]]));if(hull.length<3)return null;
+ const center=[(dimensions.min[0]+dimensions.max[0])/2,(dimensions.min[1]+dimensions.max[1])/2],scale=1.42/220;
+ return hull.map(p=>[3.32+(p[0]-center[0])*scale,2.28+(p[1]-center[1])*scale,.655]);
+}
+function appendLaserFootprint(out,points){
+ if(!points||points.length<3)return;
+ const offset=out.vertices.length;out.vertices.push(...points);
+ for(let i=1;i<points.length-1;i++){out.faces.push([offset,offset+i,offset+i+1]);out.faceColors.push(C.green);}
+}
+function laserHeadPosition(points,progress){
+ if(!points?.length)return [3.32,2.28];
+ const lengths=points.map((p,i)=>{
+  const q=points[(i+1)%points.length];return Math.hypot(q[0]-p[0],q[1]-p[1]);
+ });
+ const perimeter=lengths.reduce((sum,n)=>sum+n,0);if(perimeter<=1e-6)return [points[0][0],points[0][1]];
+ let distance=(Math.max(0,progress)%1)*perimeter;
+ for(let i=0;i<points.length;i++){
+  const a=points[i],b=points[(i+1)%points.length],length=lengths[i];
+  if(distance<=length||i===points.length-1){
+   const t=length?Math.min(1,distance/length):0;
+   return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  }
+  distance-=length;
+ }
+ return [points[0][0],points[0][1]];
 }
 
-function appendMachineMotion(target){
+function appendMachineMotion(target,laserPath){
  const out=target;
  const box=(x,y,z,w,d,h,color)=>{
   const n=out.vertices.length,faces=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],shades=[.68,1,.82,.9,.76,.85];
@@ -323,29 +345,21 @@ function appendMachineMotion(target){
  box(headX,-2.30,1.73,.25,.18,.25,C.orange);
  box(headX+.08,-2.33,1.63,.09,.12,.12,C.steel);
  box(headX+.105,-2.34,1.58,.04,.06,.06,C.orange);
- // Frame preview moves the laser head along the CAD footprint's rectangular bounds.
- const part=meshDimensions(activeCadMesh()),progress=state.laser.frameProgress;
- let laserX=3.32,laserY=2.28;
- if(part&&progress>=0){
-  const width=part.size[0]*1.42/220,depth=part.size[1]*1.42/220;
-  const x0=3.32-width/2,x1=3.32+width/2,y0=2.28-depth/2,y1=2.28+depth/2;
-  const perimeter=Math.max(.001,2*(width+depth)),distance=(progress%1)*perimeter;
-  if(distance<width){laserX=x0+distance;laserY=y0;}
-  else if(distance<width+depth){laserX=x1;laserY=y0+(distance-width);}
-  else if(distance<2*width+depth){laserX=x1-(distance-width-depth);laserY=y1;}
-  else{laserX=x0;laserY=y1-(distance-2*width-depth);}
- }
+ // The frame head follows the same projected contour that is drawn on the bed.
+ const progress=state.laser.frameProgress,laserPoint=laserHeadPosition(laserPath,progress);
+ const laserX=laserPoint[0],laserY=laserPoint[1];
  box(laserX-.075,laserY-.07,1.30,.15,.14,.12,C.red);
  box(laserX-.025,laserY-.02,1.24,.05,.04,.07,C.orange);
 }
 function sceneWithCadPreview(){
  const combined={vertices:mesh.vertices.slice(),faces:mesh.faces.slice(),faceColors:mesh.faceColors.slice()};
- appendMachineMotion(combined);
- const source=activeCadMesh(),dimensions=meshDimensions(source);if(!source||!dimensions)return combined;
+ const source=activeCadMesh(),dimensions=meshDimensions(source),laserPath=laserFootprint(source,dimensions);
+ appendMachineMotion(combined,laserPath);
+ if(!source||!dimensions)return combined;
  const mmToScene=1.42/220;
  // One CAD artifact follows the user through three stations: print, laser layout and bench inspection.
  appendPartMesh(combined,source,dimensions,[3.23,-1.67,.86],mmToScene);
- appendLaserFootprint(combined,source,dimensions,mmToScene);
+ appendLaserFootprint(combined,laserPath);
  appendPartMesh(combined,source,dimensions,[.10,1.80,1.22],mmToScene);
  return combined;
 }
@@ -508,7 +522,7 @@ function renderPrinter(){
 function tempTile(label,value,unit){const d=document.createElement('div');d.className='shop-temp-tile';d.innerHTML='<small>'+label+'</small><strong>'+value+'<span>'+unit+'</span></strong>';return d;}
 function renderLaser(){
  const s=state.laser,wrap=document.createElement('div');wrap.className='shop-practice-task';
- const intro=document.createElement('p');intro.textContent='Enclosed workcell puzzle · frame the live CAD footprint before a simulated job.';
+ const intro=document.createElement('p');intro.textContent='Enclosed workcell puzzle · frame the projected CAD outline before a simulated job.';
  const artifact=document.createElement('p');artifact.className='shop-artifact-status';
  const controls=document.createElement('div');controls.className='shop-control-bank';
  controls.append(makeSwitch('Lid closed',s.lid,v=>{s.lid=v;refresh();}).element,makeSwitch('Extraction',s.extraction,v=>{s.extraction=v;refresh();}).element);
@@ -528,7 +542,7 @@ function renderLaser(){
   startLaserFrame(progress=>{
    s.frameProgress=progress;
    frame.textContent='Framing · '+Math.round(progress*100)+'%';
-   status.textContent='Laser head is tracing the footprint bounds · '+Math.round(progress*100)+'%.';
+   status.textContent='Laser head is tracing the projected outline · '+Math.round(progress*100)+'%.';
    syncWorldDisplays();
   },()=>{
    s.frameProgress=1;s.framed=true;
