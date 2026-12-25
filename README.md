@@ -8,11 +8,11 @@ The browser entrypoints are generated from the source files. Edit the shell, wor
 
 ## Start in the browser
 
-Open [portable.html](portable.html) through [GitHub HTML Preview](https://htmlpreview.github.io/?https://github.com/JadanPoll/-Research.Geometry_Compiler/blob/main/portable.html). This third-party preview service fetches the public HTML and runs it in your browser. Alternatively, download `portable.html` from GitHub and open it in a browser, or serve the repository through GitHub Pages. GitHub's normal file view displays HTML source.
+Open [portable.html](portable.html) through [GitHub HTML Preview](https://htmlpreview.github.io/?https://github.com/JadanPoll/Frontier.Engineers_Workshop/blob/main/portable.html). This third-party preview service fetches the public HTML and runs it in your browser. Alternatively, download `portable.html` from GitHub and open it in a browser, or serve the repository through GitHub Pages. GitHub's normal file view displays HTML source.
 
 No Node.js, npm, desktop or local installation is required to use the portable page. The first CAD or PCB generation downloads its engine on demand. Internet access is required for the runtime assets unless the HTML and `portable/runtime/` are served together. Current browsers need WebGL, WebAssembly, module workers and gzip decompression support. Local-file and preview-service restrictions vary by browser; GitHub Pages over HTTPS is the most reliable option.
 
-For GitHub Pages, set the repository's Pages source to **Deploy from a branch**, **main**, **/(root)**. The page will then be at `https://jadanpoll.github.io/-Research.Geometry_Compiler/portable.html`. The optional build workflow also supports deployment to an already configured Pages site.
+For GitHub Pages, set the repository's Pages source to **Deploy from a branch**, **main**, **/(root)**. The page will then be at `https://jadanpoll.github.io/Frontier.Engineers_Workshop/portable.html`. The optional build workflow also supports deployment to an already configured Pages site.
 
 ## Workspaces
 

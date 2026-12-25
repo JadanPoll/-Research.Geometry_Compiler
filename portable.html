@@ -2373,15 +2373,16 @@ function start(){
   drawer.hidden=false;closeMenu();
  }
  const versionButton=$('appVersion'),versionHome=shell.querySelector('.workspace-switch');
+ const UPDATE_REPO='JadanPoll/Frontier.Engineers_Workshop';
  const buildCommit=(location.pathname.match(/\/([a-f0-9]{40})\/portable\.html$/i)||[])[1]||'';
- const pinnedPage=sha=>'https://raw.githack.com/JadanPoll/-Research.Geometry_Compiler/'+sha+'/portable.html';
+ const pinnedPage=sha=>'https://raw.githack.com/'+UPDATE_REPO+'/'+sha+'/portable.html';
  versionButton.textContent='v'+APP_VERSION+(buildCommit?' · '+buildCommit.slice(0,7):'');
  versionButton.title='Geometry Compiler v'+APP_VERSION+(buildCommit?' · build '+buildCommit.slice(0,7):' · build commit not pinned');
  versionHome?.append(versionButton);
  versionButton.onclick=()=>{const latest=versionButton.dataset.latestCommit;if(latest)location.replace(pinnedPage(latest));};
  async function checkAppVersion(){
   try{
-   const response=await fetch('https://api.github.com/repos/JadanPoll/-Research.Geometry_Compiler/commits/main?fresh='+Date.now(),{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
+   const response=await fetch('https://api.github.com/repos/'+UPDATE_REPO+'/commits/main?fresh='+Date.now(),{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
    if(!response.ok)throw Error('latest commit unavailable');
    const latest=(await response.json()).sha;
    if(typeof latest!=='string'||!/^[a-f0-9]{40}$/i.test(latest))throw Error('invalid latest commit');
