@@ -4823,7 +4823,7 @@ window.FrontierLTspice=Object.freeze({open,close});
 'use strict';
 function fail(message){throw Error(message);}
 function number(value,name,min,max){const n=Number(value);if(!Number.isFinite(n)||n<min||n>max)fail(name+' must be between '+min+' and '+max+'.');return n;}
-function blockMesh(input){
+function blockMesh(input,{number,fail}){
  const nx=Math.round(number(input.nx??6,'Length divisions',2,12)),ny=Math.round(number(input.ny??2,'Width divisions',1,6)),nz=Math.round(number(input.nz??2,'Height divisions',1,6));
  const length=number(input.length??120,'Length',1,5000),width=number(input.width??30,'Width',1,1000),height=number(input.height??20,'Height',1,1000),nodes=[],elements=[];
  const id=(i,j,k)=>k*(ny+1)*(nx+1)+j*(nx+1)+i;
@@ -4834,7 +4834,7 @@ function blockMesh(input){
  }
  return {nodes,elements,source:'generated 3D block',bounds:{length,width,height},divisions:{nx,ny,nz}};
 }
-function parseGmsh(text){
+function parseGmsh(text,fail){
  if(typeof text!=='string'||!text.includes('$MeshFormat'))fail('Choose an ASCII Gmsh 2.x .msh file.');
  const lines=text.replace(/\r/g,'').split('\n'),section=name=>{const a=lines.indexOf('$'+name),b=lines.indexOf('$End'+name);if(a<0||b<0)fail('Gmsh section '+name+' is missing.');return lines.slice(a+1,b);};
  const fmt=section('MeshFormat')[0].split(/\s+/);if(fmt[0]!=='2.2'||fmt[1]!=='0')fail('Only ASCII Gmsh 2.2 meshes are supported.');
@@ -4852,12 +4852,28 @@ function parseGmsh(text){
  if(min.some((v,a)=>max[a]-v<1e-9))fail('Imported tetrahedral mesh has a zero-size axis.');
  return {nodes,elements,source:'Gmsh 2.2 tetrahedral mesh',bounds:{length:max[0]-min[0],width:max[1]-min[1],height:max[2]-min[2]},origin:min};
 }
+function makeMesh(input,{fail,number,parseGmsh,blockMesh}){
+ const m=input.gmsh?parseGmsh(input.gmsh,fail):blockMesh(input,{fail,number});
+ if(m.nodes.length>4000)fail('This browser study is capped at 4,000 nodes.');
+ const fixed=[],loaded=[],maxX=Math.max(...m.nodes.map(p=>p[0])),minX=Math.min(...m.nodes.map(p=>p[0])),tol=Math.max((maxX-minX)*1e-7,1e-8);
+ m.nodes.forEach((p,i)=>{if(Math.abs(p[0]-minX)<=tol)fixed.push(i);if(Math.abs(p[0]-maxX)<=tol)loaded.push(i);});
+ if(fixed.length<3||loaded.length<1)fail('Mesh must span the global X axis and have end faces at minimum and maximum X.');
+ const faces=new Map(),faceNodes=[[0,1,2],[0,3,1],[0,2,3],[1,3,2]];
+ m.elements.forEach((e,ei)=>faceNodes.forEach(f=>{const ids=f.map(i=>e[i]),key=[...ids].sort((a,b)=>a-b).join(',');if(faces.has(key))faces.delete(key);else faces.set(key,{nodes:ids,element:ei});}));
+ return {...m,fixedNodes:fixed,loadNodes:loaded,boundaryFaces:[...faces.values()]};
+}
+window.FrontierFEAMesh=Object.freeze({prepare:input=>makeMesh(input,{fail,number,parseGmsh,blockMesh}),workerFunctions:[fail,number,blockMesh,parseGmsh,makeMesh]});
+})();
+</script>
+<script>
+(function(){
+'use strict';
 function inverse3(a){
  const [a00,a01,a02,a10,a11,a12,a20,a21,a22]=a,det=a00*(a11*a22-a12*a21)-a01*(a10*a22-a12*a20)+a02*(a10*a21-a11*a20);
  if(Math.abs(det)<1e-12)fail('Tetrahedral mesh contains a zero-volume element.');
  return {det,inv:[(a11*a22-a12*a21)/det,(a02*a21-a01*a22)/det,(a01*a12-a02*a11)/det,(a12*a20-a10*a22)/det,(a00*a22-a02*a20)/det,(a02*a10-a00*a12)/det,(a10*a21-a11*a20)/det,(a01*a20-a00*a21)/det,(a00*a11-a01*a10)/det]};
 }
-function elementMatrix(points,young,poisson){
+function elementMatrix(points,young,poisson,inverse3,fail){
  const p0=points[0],p1=points[1],p2=points[2],p3=points[3],m=inverse3([p1[0]-p0[0],p2[0]-p0[0],p3[0]-p0[0],p1[1]-p0[1],p2[1]-p0[1],p3[1]-p0[1],p1[2]-p0[2],p2[2]-p0[2],p3[2]-p0[2]]),q=m.inv;
  const grads=[[-q[0]-q[3]-q[6],-q[1]-q[4]-q[7],-q[2]-q[5]-q[8]],[q[0],q[1],q[2]],[q[3],q[4],q[5]],[q[6],q[7],q[8]]],B=Array.from({length:6},()=>new Float64Array(12));
  grads.forEach(([x,y,z],i)=>{const c=i*3;B[0][c]=x;B[1][c+1]=y;B[2][c+2]=z;B[3][c]=y;B[3][c+1]=x;B[4][c+1]=z;B[4][c+2]=y;B[5][c]=z;B[5][c+2]=x;});
@@ -4867,19 +4883,16 @@ function elementMatrix(points,young,poisson){
  const volume=Math.abs(m.det)/6,DB=D.map(row=>Float64Array.from({length:12},(_,c)=>row.reduce((sum,v,r)=>sum+v*B[r][c],0))),K=Array.from({length:12},(_,r)=>Float64Array.from({length:12},(_,c)=>{let s=0;for(let k=0;k<6;k++)s+=B[k][r]*DB[k][c];return s*volume;}));
  return {B,D,K,volume};
 }
-function makeMesh(input){
- const m=input.gmsh?parseGmsh(input.gmsh):blockMesh(input);
- if(m.nodes.length>4000)fail('This browser study is capped at 4,000 nodes.');
- const fixed=[],loaded=[],maxX=Math.max(...m.nodes.map(p=>p[0])),minX=Math.min(...m.nodes.map(p=>p[0])),tol=Math.max((maxX-minX)*1e-7,1e-8);
- m.nodes.forEach((p,i)=>{if(Math.abs(p[0]-minX)<=tol)fixed.push(i);if(Math.abs(p[0]-maxX)<=tol)loaded.push(i);});
- if(fixed.length<3||loaded.length<1)fail('Mesh must span the global X axis and have end faces at minimum and maximum X.');
- const faces=new Map(),faceNodes=[[0,1,2],[0,3,1],[0,2,3],[1,3,2]];
- m.elements.forEach((e,ei)=>faceNodes.forEach(f=>{const ids=f.map(i=>e[i]),key=[...ids].sort((a,b)=>a-b).join(',');if(faces.has(key))faces.delete(key);else faces.set(key,{nodes:ids,element:ei});}));
- return {...m,fixedNodes:fixed,loadNodes:loaded,boundaryFaces:[...faces.values()]};
-}
-function assembleAndSolve(input){
- const mesh=makeMesh(input),young=number(input.young??200000,'Young modulus',1,1e9),poisson=number(input.poisson??.3,'Poisson ratio',-.99,.499),load=number(input.load??100,'Tip load',.000001,1e12),n=mesh.nodes.length*3;
- const rows=Array.from({length:n},()=>new Map()),F=new Float64Array(n),elements=mesh.elements.map(ids=>{const em=elementMatrix(ids.map(i=>mesh.nodes[i]),young,poisson),dofs=ids.flatMap(i=>[i*3,i*3+1,i*3+2]);for(let r=0;r<12;r++)for(let c=0;c<12;c++){const v=em.K[r][c];if(Math.abs(v)>0)rows[dofs[r]].set(dofs[c],(rows[dofs[r]].get(dofs[c])||0)+v);}return {...em,ids,dofs};});
+window.FrontierFEATet4=Object.freeze({element:elementMatrix,workerFunctions:[inverse3,elementMatrix]});
+})();
+</script>
+<script>
+(function(){
+'use strict';
+function assembleAndSolve(input,dependencies){
+ const {makeMesh,elementMatrix,number,fail,inverse3}=dependencies;
+ const mesh=makeMesh(input,dependencies),young=number(input.young??200000,'Young modulus',1,1e9),poisson=number(input.poisson??.3,'Poisson ratio',-.99,.499),load=number(input.load??100,'Tip load',.000001,1e12),n=mesh.nodes.length*3;
+ const rows=Array.from({length:n},()=>new Map()),F=new Float64Array(n),elements=mesh.elements.map(ids=>{const em=elementMatrix(ids.map(i=>mesh.nodes[i]),young,poisson,inverse3,fail),dofs=ids.flatMap(i=>[i*3,i*3+1,i*3+2]);for(let r=0;r<12;r++)for(let c=0;c<12;c++){const v=em.K[r][c];if(Math.abs(v)>0)rows[dofs[r]].set(dofs[c],(rows[dofs[r]].get(dofs[c])||0)+v);}return {...em,ids,dofs};});
  for(const i of mesh.loadNodes)F[i*3+2]-=load/mesh.loadNodes.length;
  const originalF=F.slice(),originalRows=rows.map(row=>new Map(row)),fixedDofs=new Set(mesh.fixedNodes.flatMap(i=>[i*3,i*3+1,i*3+2]));
  for(const d of fixedDofs){rows[d].clear();rows[d].set(d,1);F[d]=0;}
@@ -4895,16 +4908,80 @@ function assembleAndSolve(input){
  const originalMultiply=x=>Float64Array.from(originalRows,row=>{let v=0;for(const [c,k] of row)v+=k*x[c];return v;}),disp=mesh.nodes.map((_,i)=>[x[i*3],x[i*3+1],x[i*3+2]]),reaction=originalMultiply(x).map((v,i)=>v-originalF[i]),maxDisplacement=Math.max(...disp.map(v=>Math.hypot(...v))),maxStress=Math.max(...stresses.map(s=>s.vm));
  return {...mesh,displacements:disp,stresses,maxStress,maxDisplacement,reactions:mesh.fixedNodes.map(i=>({node:i,fx:reaction[i*3],fy:reaction[i*3+1],fz:reaction[i*3+2]})),iterations,units:'N, mm, MPa',solver:'3D isotropic linear elasticity · TET4 · preconditioned conjugate gradient'};
 }
-let worker=null,seq=0,pending=new Map();
-function request(kind,input){
- if(!worker){const code='const number='+number.toString()+';const fail='+fail.toString()+';const blockMesh='+blockMesh.toString()+';const parseGmsh='+parseGmsh.toString()+';const inverse3='+inverse3.toString()+';const elementMatrix='+elementMatrix.toString()+';const makeMesh='+makeMesh.toString()+';const assembleAndSolve='+assembleAndSolve.toString()+';self.onmessage=e=>{try{const r=e.data.kind==="mesh"?makeMesh(e.data.input):assembleAndSolve(e.data.input);self.postMessage({id:e.data.id,result:r})}catch(x){self.postMessage({id:e.data.id,error:x.message||String(x)})}};';
-  const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));worker=new Worker(url);setTimeout(()=>URL.revokeObjectURL(url),30000);
-  worker.onmessage=e=>{const p=pending.get(e.data.id);if(!p)return;pending.delete(e.data.id);e.data.error?p.reject(Error(e.data.error)):p.resolve(e.data.result);};
-  worker.onerror=e=>{for(const p of pending.values())p.reject(Error(e.message||'FEA worker failed.'));pending.clear();worker.terminate();worker=null;};
- }
- const id=++seq;return new Promise((resolve,reject)=>{pending.set(id,{resolve,reject});worker.postMessage({id,kind,input});});
+window.FrontierFEALinearStatic=Object.freeze({solve:assembleAndSolve,workerFunctions:[assembleAndSolve]});
+})();
+</script>
+<script>
+(function(){
+'use strict';
+let worker=null,sequence=0;
+const pending=new Map();
+function workerSource(){
+ const functions=[...FrontierFEAMesh.workerFunctions,...FrontierFEATet4.workerFunctions,...FrontierFEALinearStatic.workerFunctions];
+ const declarations=functions.map(fn=>'const '+fn.name+'='+fn.toString()+';').join('\n');
+ const handler=[
+  'self.onmessage=event=>{',
+  ' try{',
+  '  const request=event.data;',
+  '  const dependencies={fail,number,blockMesh,parseGmsh,makeMesh,inverse3,elementMatrix};',
+  '  const result=request.kind==="mesh"?makeMesh(request.input,dependencies):assembleAndSolve(request.input,dependencies);',
+  '  self.postMessage({id:request.id,result});',
+  ' }catch(error){self.postMessage({id:event.data.id,error:error.message||String(error)});}',
+  '};'
+ ].join('\n');
+ return declarations+'\n'+handler;
 }
-window.FrontierFEAEngine=Object.freeze({mesh:input=>request('mesh',input),run:input=>request('solve',input),parse:parseGmsh,solver:'3D isotropic linear elasticity · TET4 · preconditioned conjugate gradient',model:'N, mm, MPa'});
+function ensureWorker(){
+ if(worker)return;
+ const url=URL.createObjectURL(new Blob([workerSource()],{type:'text/javascript'}));
+ worker=new Worker(url);
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
+ worker.onmessage=event=>{
+  const item=pending.get(event.data.id);
+  if(!item)return;
+  pending.delete(event.data.id);
+  event.data.error?item.reject(Error(event.data.error)):item.resolve(event.data.result);
+ };
+ worker.onerror=event=>{
+  for(const item of pending.values())item.reject(Error(event.message||'FEA worker failed.'));
+  pending.clear();
+  worker.terminate();
+  worker=null;
+ };
+}
+function request(kind,input){
+ ensureWorker();
+ const id=++sequence;
+ return new Promise((resolve,reject)=>{
+  pending.set(id,{resolve,reject});
+  worker.postMessage({id,kind,input});
+ });
+}
+window.FrontierFEAEngine=Object.freeze({
+ mesh:input=>request('mesh',input),
+ run:input=>request('solve',input),
+ solver:'3D isotropic linear elasticity · TET4 · preconditioned conjugate gradient',
+ model:'N, mm, MPa'
+});
+})();
+</script>
+<script>
+(function(){
+'use strict';
+function create(canvas,legend){
+ const ctx=canvas.getContext('2d');
+ function resize(){const r=canvas.getBoundingClientRect(),d=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*d));canvas.height=Math.max(1,Math.round(r.height*d));ctx.setTransform(d,0,0,d,0,0);}
+ function bounds(nodes){const min=[0,1,2].map(a=>Math.min(...nodes.map(p=>p[a]))),max=[0,1,2].map(a=>Math.max(...nodes.map(p=>p[a])));return {min,max,span:max.map((v,a)=>v-min[a])};}
+ function projection(p,box,scale,origin,displacement,factor){const x=p[0]+displacement[0]*factor,y=p[1]+displacement[1]*factor,z=p[2]+displacement[2]*factor;return [origin[0]+((x-box.min[0])*.78+(y-box.min[1])*.48)*scale,origin[1]+((box.max[2]-z)*.88+(box.max[0]-x)*.18+(y-box.min[1])*.24)*scale];}
+ function stressColor(value,max){const level=value/(max||1);return 'hsl('+(225-225*level)+',78%,'+(42+8*level)+'%)';}
+ function layout(box,w,h){const rawW=box.span[0]*.78+box.span[1]*.48,rawH=box.span[2]*.88+box.span[0]*.18+box.span[1]*.24,scale=Math.min((w-90)/Math.max(rawW,1e-6),(h-90)/Math.max(rawH,1e-6));return {scale,origin:[(w-rawW*scale)/2,(h-rawH*scale)/2]};}
+ function drawFace(face,data,box,view,layoutInfo,factor){const pts=face.nodes.map(i=>projection(data.nodes[i],box,layoutInfo.scale,layoutInfo.origin,view==='deformation'&&data.displacements?data.displacements[i]:[0,0,0],factor));ctx.beginPath();ctx.moveTo(...pts[0]);ctx.lineTo(...pts[1]);ctx.lineTo(...pts[2]);ctx.closePath();ctx.fillStyle=view==='stress'&&data.stresses?stressColor(data.stresses[face.element].vm,data.maxStress):'#496579';ctx.fill();ctx.strokeStyle='#b0c1ca';ctx.lineWidth=.75;ctx.stroke();}
+ function drawMarks(data,box,layoutInfo){ctx.fillStyle='#f0a23d';for(const i of data.fixedNodes.slice(0,40)){const p=projection(data.nodes[i],box,layoutInfo.scale,layoutInfo.origin,[0,0,0],0);ctx.beginPath();ctx.arc(p[0],p[1],2.4,0,Math.PI*2);ctx.fill();}ctx.strokeStyle='#e05252';ctx.lineWidth=2;for(const i of data.loadNodes.slice(0,18)){const p=projection(data.nodes[i],box,layoutInfo.scale,layoutInfo.origin,[0,0,0],0);ctx.beginPath();ctx.moveTo(p[0],p[1]-11);ctx.lineTo(p[0],p[1]+5);ctx.lineTo(p[0]-3,p[1]+1);ctx.moveTo(p[0],p[1]+5);ctx.lineTo(p[0]+3,p[1]+1);ctx.stroke();}}
+ function legendText(data,view,factor){if(view==='stress'&&data.stresses)return 'Equivalent stress · 0 → '+data.maxStress.toPrecision(4)+' MPa';if(view==='deformation'&&data.displacements)return 'Deformation · magnified '+factor.toFixed(1)+'× · max '+data.maxDisplacement.toPrecision(4)+' mm';return data.source+' · '+data.elements.length+' tetrahedra · '+data.nodes.length+' nodes';}
+ function draw(data,view){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;ctx.clearRect(0,0,w,h);ctx.fillStyle='#1f2529';ctx.fillRect(0,0,w,h);if(!data){ctx.fillStyle='#bbc5cb';ctx.fillText('Generate a volume mesh to begin.',22,30);return;}const box=bounds(data.nodes),layoutInfo=layout(box,w,h),factor=data.displacements?Math.min(8,Math.max(1,Math.min(w,h)*.18/(data.maxDisplacement||1))):0;const faces=data.boundaryFaces.map(face=>({ ...face,depth:face.nodes.reduce((sum,i)=>sum+data.nodes[i][2],0)/3 })).sort((a,b)=>a.depth-b.depth);for(const face of faces)drawFace(face,data,box,view,layoutInfo,factor);drawMarks(data,box,layoutInfo);legend.textContent=legendText(data,view,factor);}
+ return Object.freeze({resize,draw});
+}
+window.FrontierMechanicalScene=Object.freeze({create});
 })();
 </script>
 <script>
@@ -4931,22 +5008,11 @@ shell.innerHTML=[
 '<footer class="mw-bottom"><div class="mw-results"><div class="mw-result-title" id="mwResultTitle">Analysis status</div><div class="mw-result-line" id="mwResult">Generate the 3D tetra mesh, then solve the linear elastic solid study.</div></div><div class="mw-status"><strong>Messages</strong><div id="mwMessages">Ready · local worker engine.</div></div></footer>'
 ].join('');
 document.body.append(shell);
-const $=id=>shell.querySelector('#'+id),canvas=$('mwCanvas'),ctx=canvas.getContext('2d');
+const $=id=>shell.querySelector('#'+id),canvas=$('mwCanvas'),scene=window.FrontierMechanicalScene.create(canvas,$('mwLegend'));
 let result=null,meshPreview=null,view='geometry',selected='geometry',gmsh='';
 function model(){return {length:Number($('mwLength').value),width:Number($('mwWidth').value),height:Number($('mwHeight').value),load:Number($('mwLoad').value),young:Number($('mwYoung').value),poisson:Number($('mwPoisson').value),nx:Number($('mwNX').value),ny:Number($('mwNY').value),nz:Number($('mwNZ').value),gmsh:$('mwGeometryMode').value==='gmsh'?gmsh:''};}
-function resize(){const r=canvas.getBoundingClientRect(),d=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*d));canvas.height=Math.max(1,Math.round(r.height*d));ctx.setTransform(d,0,0,d,0,0);draw();}
-function project(p,base,scale,origin,disp=[0,0,0],factor=0){const x=p[0]+disp[0]*factor,y=p[1]+disp[1]*factor,z=p[2]+disp[2]*factor;return [origin[0]+((x-base.min[0])*.78+(y-base.min[1])*.48)*scale,origin[1]+((base.max[2]-z)*.88+(base.max[0]-x)*.18+(y-base.min[1])*.24)*scale];}
-function draw(){
- const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;ctx.clearRect(0,0,w,h);ctx.fillStyle='#1f2529';ctx.fillRect(0,0,w,h);
- const data=result||meshPreview;if(!data){ctx.fillStyle='#bbc5cb';ctx.fillText('Generate a volume mesh to begin.',22,30);return;}
- const min=[0,1,2].map(a=>Math.min(...data.nodes.map(p=>p[a]))),max=[0,1,2].map(a=>Math.max(...data.nodes.map(p=>p[a]))),span=max.map((v,a)=>v-min[a]),rawW=span[0]*.78+span[1]*.48,rawH=span[2]*.88+span[0]*.18+span[1]*.24,s=Math.min((w-90)/Math.max(rawW,1e-6),(h-90)/Math.max(rawH,1e-6)),base={min,max},origin=[(w-rawW*s)/2,(h-rawH*s)/2],factor=result?Math.min(8,Math.max(1,Math.min(w,h)*.18/(result.maxDisplacement||1))):0;
- const faces=data.boundaryFaces.map(f=>{const q=f.nodes.map(i=>project(data.nodes[i],base,s,origin,result&&view==='deformation'?result.displacements[i]:[0,0,0],factor)),z=f.nodes.reduce((sum,i)=>sum+data.nodes[i][2],0)/3;return {...f,q,z};}).sort((a,b)=>a.z-b.z);
- for(const f of faces){ctx.beginPath();ctx.moveTo(...f.q[0]);ctx.lineTo(...f.q[1]);ctx.lineTo(...f.q[2]);ctx.closePath();if(result&&view==='stress'){const n=result.stresses[f.element].vm/(result.maxStress||1);ctx.fillStyle='hsl('+(225-225*n)+',78%,'+(42+8*n)+'%)';}else ctx.fillStyle='#496579';ctx.fill();ctx.strokeStyle='#b0c1ca';ctx.lineWidth=.75;ctx.stroke();}
- const supported=data.fixedNodes.map(i=>project(data.nodes[i],base,s,origin)).filter((p,j)=>j<40);ctx.fillStyle='#f0a23d';for(const p of supported){ctx.beginPath();ctx.arc(p[0],p[1],2.4,0,Math.PI*2);ctx.fill();}
- const loaded=data.loadNodes.map(i=>project(data.nodes[i],base,s,origin)).filter((p,j)=>j<18);ctx.strokeStyle='#e05252';ctx.lineWidth=2;for(const p of loaded){ctx.beginPath();ctx.moveTo(p[0],p[1]-11);ctx.lineTo(p[0],p[1]+5);ctx.lineTo(p[0]-3,p[1]+1);ctx.moveTo(p[0],p[1]+5);ctx.lineTo(p[0]+3,p[1]+1);ctx.stroke();}
- $('mwLegend').textContent=result&&view==='stress'?'Equivalent stress · 0 → '+result.maxStress.toPrecision(4)+' MPa':result&&view==='deformation'?'Deformation · magnified '+factor.toFixed(1)+'× · max '+result.maxDisplacement.toPrecision(4)+' mm':data.source+' · '+data.elements.length+' tetrahedra · '+data.nodes.length+' nodes';
-}
-function say(s){$('mwMessages').textContent=s;}
+function resize(){scene.resize();draw();}
+function draw(){scene.draw(result||meshPreview,view);}\nfunction say(s){$('mwMessages').textContent=s;}
 function changed(){result=null;meshPreview=null;view='geometry';$('mwViewLabel').textContent='Geometry';$('mwResultTitle').textContent='Analysis status';$('mwResult').textContent='Study changed; regenerate the volume mesh and solve again.';draw();}
 function updateControls(){const imported=$('mwGeometryMode').value==='gmsh';shell.querySelectorAll('.mw-dimension').forEach(x=>x.hidden=imported);$('mwGeometryNote').textContent=imported?(gmsh?'Imported Gmsh 2.2 ASCII · '+gmsh.split('\n').length+' lines. Coordinates treated as mm.':'Select a Gmsh 2.2 ASCII volume mesh (.msh). Supports linear 4-node tetrahedra.'):'Generated structured 3D block · six TET4 elements per cell.';$('mwSourceLabel').textContent=imported?'Gmsh TET4':'3D Block';$('mwOverlay').innerHTML=imported?'Imported tetrahedral solid<br>Fixed minimum-X face · loaded maximum-X face':'3D solid cantilever<br>Fixed X− face · downward Z load';}
 function generateMesh(){updateControls();$('mwMesh').disabled=true;say('Building the volume mesh and identifying end faces…');window.FrontierFEAEngine.mesh(model()).then(data=>{meshPreview=data;result=null;view='geometry';$('mwViewLabel').textContent='Mesh';$('mwResultTitle').textContent='Volume mesh';$('mwResult').textContent=data.source+' · '+data.elements.length+' TET4 elements · '+data.nodes.length+' nodes · '+data.fixedNodes.length+' fixed-face nodes · '+data.loadNodes.length+' loaded-face nodes';say('3D volume mesh ready. End conditions use global X faces.');draw();}).catch(e=>say('Mesh failed: '+(e.message||e))).finally(()=>{$('mwMesh').disabled=false;});}
