@@ -44,7 +44,9 @@ const interactionPaths = [
   'src/shop-floor.js',
   'src/diagnostics.js',
   'src/engines/spice-engine.js',
-  'src/workspaces/ltspice-ui.js'
+  'src/workspaces/ltspice-ui.js',
+  'src/engines/fea-engine.js',
+  'src/workspaces/ansys-mechanical-ui.js'
 ];
 const interactions = await Promise.all(interactionPaths.map(file => readFile(file, 'utf8')));
 shell = requireMarker(
