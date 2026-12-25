@@ -160,7 +160,7 @@ const stations={
 const state={
  bandsaw:{fence:0,clamp:false,extraction:false,power:false,estop:false},
  printer:{preheat:false,homed:false,queued:false},
- laser:{lid:false,extraction:false,focus:0,framed:false},
+ laser:{lid:false,extraction:false,focus:0,framed:false,frameProgress:-1},
  bench:{clamped:false,measurement:20,axis:'x'}
 };
 const shell=document.createElement('section');shell.id='shopFloorExperience';shell.className='shop-floor-experience';shell.hidden=true;
@@ -180,11 +180,29 @@ for(const [id,spec] of Object.entries(worldScreens)){
  screenLayer.append(face);spec.element=face;
 }
 const versionButton=$('appVersion'),versionHome=document.querySelector('#geometryShell .workspace-switch');
-let sceneView=null,active=null,moveFrame=0,moveToken=0;
+let sceneView=null,active=null,moveFrame=0,moveToken=0,laserFrameRAF=0,laserFrameToken=0;
+function stopLaserFrame(){
+ laserFrameToken++;
+ if(laserFrameRAF)cancelAnimationFrame(laserFrameRAF);
+ laserFrameRAF=0;
+}
+function startLaserFrame(onProgress,onComplete){
+ stopLaserFrame();
+ const token=laserFrameToken,start=performance.now();let last=-1;
+ const step=now=>{
+  if(token!==laserFrameToken)return;
+  const progress=clamp((now-start)/2200,0,1);
+  if(progress===1||progress-last>=.04){last=progress;onProgress(progress);}
+  if(progress<1)laserFrameRAF=requestAnimationFrame(step);
+  else{laserFrameRAF=0;onComplete();}
+ };
+ laserFrameRAF=requestAnimationFrame(step);
+}
 function uiButton(text,fn,cls){
  const b=document.createElement('button');b.type='button';b.className=cls||'';b.textContent=text;b.addEventListener('click',fn);return b;
 }
 function approach(id){
+ if(id!=='laser'&&laserFrameRAF){stopLaserFrame();state.laser.frameProgress=-1;state.laser.framed=false;}
  active=id;const station=stations[id];if(!station)return;
  $('shopLocation').textContent=station.name;
  renderStation();if(!sceneView)return;
@@ -305,6 +323,20 @@ function appendMachineMotion(target){
  box(headX,-2.30,1.73,.25,.18,.25,C.orange);
  box(headX+.08,-2.33,1.63,.09,.12,.12,C.steel);
  box(headX+.105,-2.34,1.58,.04,.06,.06,C.orange);
+ // Frame preview moves the laser head along the CAD footprint's rectangular bounds.
+ const part=meshDimensions(activeCadMesh()),progress=state.laser.frameProgress;
+ let laserX=3.32,laserY=2.28;
+ if(part&&progress>=0){
+  const width=part.size[0]*1.42/220,depth=part.size[1]*1.42/220;
+  const x0=3.32-width/2,x1=3.32+width/2,y0=2.28-depth/2,y1=2.28+depth/2;
+  const perimeter=Math.max(.001,2*(width+depth)),distance=(progress%1)*perimeter;
+  if(distance<width){laserX=x0+distance;laserY=y0;}
+  else if(distance<width+depth){laserX=x1;laserY=y0+(distance-width);}
+  else if(distance<2*width+depth){laserX=x1-(distance-width-depth);laserY=y1;}
+  else{laserX=x0;laserY=y1-(distance-2*width-depth);}
+ }
+ box(laserX-.075,laserY-.07,1.30,.15,.14,.12,C.red);
+ box(laserX-.025,laserY-.02,1.24,.05,.04,.07,C.orange);
 }
 function sceneWithCadPreview(){
  const combined={vertices:mesh.vertices.slice(),faces:mesh.faces.slice(),faceColors:mesh.faceColors.slice()};
@@ -476,13 +508,13 @@ function renderPrinter(){
 function tempTile(label,value,unit){const d=document.createElement('div');d.className='shop-temp-tile';d.innerHTML='<small>'+label+'</small><strong>'+value+'<span>'+unit+'</span></strong>';return d;}
 function renderLaser(){
  const s=state.laser,wrap=document.createElement('div');wrap.className='shop-practice-task';
- const intro=document.createElement('p');intro.textContent='Enclosed workcell puzzle · the current CAD footprint is projected onto the honeycomb bed.';
+ const intro=document.createElement('p');intro.textContent='Enclosed workcell puzzle · frame the live CAD footprint before a simulated job.';
  const artifact=document.createElement('p');artifact.className='shop-artifact-status';
  const controls=document.createElement('div');controls.className='shop-control-bank';
  controls.append(makeSwitch('Lid closed',s.lid,v=>{s.lid=v;refresh();}).element,makeSwitch('Extraction',s.extraction,v=>{s.extraction=v;refresh();}).element);
  controls.append(makeDial('Focus reference',0,20,s.focus,' mm',v=>{s.focus=v;refresh();}));
- const frame=uiButton('Frame job',()=>{if(ready()){s.framed=true;refresh();}},'shop-control-button');
- const stop=uiButton('Emergency stop',()=>{s.framed=false;refresh('Stop checked; job remains inactive.');},'shop-estop');
+ const frame=uiButton('Frame job',beginFrame,'shop-control-button');
+ const stop=uiButton('Stop frame',()=>{stopLaserFrame();s.frameProgress=-1;s.framed=false;refresh('Frame preview stopped · laser output remains inactive.');},'shop-estop');
  const status=document.createElement('p');status.className='shop-panel-status';
  function job(){
   const dimensions=meshDimensions(activeCadMesh());
@@ -490,12 +522,27 @@ function renderLaser(){
   return {dimensions,fits};
  }
  function ready(){const j=job();return s.lid&&s.extraction&&s.focus===10&&j.fits;}
+ function beginFrame(){
+  if(!ready())return;
+  s.framed=false;s.frameProgress=0;refresh('Framing the CAD footprint…');
+  startLaserFrame(progress=>{
+   s.frameProgress=progress;
+   frame.textContent='Framing · '+Math.round(progress*100)+'%';
+   status.textContent='Laser head is tracing the footprint bounds · '+Math.round(progress*100)+'%.';
+   syncWorldDisplays();
+  },()=>{
+   s.frameProgress=1;s.framed=true;
+   refresh('Frame check complete · laser output remains inactive.');
+  });
+ }
  function refresh(message){
   const j=job();
   artifact.textContent=j.dimensions
    ?'CAD footprint '+j.dimensions.size[0].toFixed(1)+' × '+j.dimensions.size[1].toFixed(1)+' mm · bed 285 × 220 mm · '+(j.fits?'fits':'oversize')
    :'No CAD part loaded · open a design to place its outline on the bed.';
-  frame.disabled=!ready();frame.textContent=s.framed?'Frame checked':'Frame job';
+  frame.disabled=!ready()||!!laserFrameRAF;
+  if(!laserFrameRAF)frame.textContent=s.framed?'Frame checked':'Frame job';
+  stop.disabled=!laserFrameRAF;
   status.textContent=message||(s.framed?'Frame preview recorded · no laser output':j.fits?'Close lid, enable extraction and set focus to 10 mm to frame the CAD part.':'Load a CAD part that fits the laser bed.');
   status.classList.toggle('ready',s.framed);syncWorldDisplays();
  }
@@ -546,7 +593,7 @@ window.addEventListener('geometry-workspace-change',()=>{
  else{sceneView.update(sceneWithCadPreview(),null);updateWorldDisplayContent();}
  sceneView.drawSoon();
 });
-function close(){shell.hidden=true;if(versionHome&&versionButton)versionHome.append(versionButton);if(moveFrame)cancelAnimationFrame(moveFrame);}
+function close(){stopLaserFrame();state.laser.frameProgress=-1;state.laser.framed=false;shell.hidden=true;if(versionHome&&versionButton)versionHome.append(versionButton);if(moveFrame)cancelAnimationFrame(moveFrame);}
 function open(){
  shell.hidden=false;if(versionButton)$('shopExit').before(versionButton);renderStation();requestAnimationFrame(()=>{buildScene();});
 }
