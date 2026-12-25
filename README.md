@@ -16,7 +16,7 @@ For GitHub Pages, set the repository's Pages source to **Deploy from a branch**,
 
 ## Workspaces
 
-The portable page opens a Blender-style workspace with a dark viewport, tool shelf, Outliner, Properties and frame timeline. Switch to Fusion for the light ribbon, Browser, ViewCube, navigation bar and feature history. The switch preserves the current design. **Shop floor** opens a separate low-poly 3D workroom: tap a machine to move toward it, tap floor points to walk across the room, and manipulate physical-style controls from the sidebar. The sidebar mirrors live readouts onto the selected machine's panel, so its on-device interface changes with your inputs. The scene uses generated geometry instead of downloaded model assets.
+The portable page opens a Blender-style workspace with a dark viewport, tool shelf, Outliner, Properties and frame timeline. Switch to Fusion for the light ribbon, Browser, ViewCube, navigation bar and feature history. The switch preserves the current design. **Shop floor** opens a separate low-poly 3D workroom: tap a machine to move toward it, tap floor points to walk across the room, and manipulate physical-style controls from the sidebar. The sidebar mirrors live readouts onto the selected machine's panel, so its on-device interface changes with your inputs. The room uses lightweight generated geometry. Opening the printer's detailed model loads an interactive VORON Trident assembly from 3D Print Rig on demand.
 
 [Workspace layouts](Workspace.Layouts.md) describes the implemented workflows, visual references and limits. The layouts share the CAD engine and command layer. Blender mesh editing works on an STL copy. Fusion sketching currently supports XY rectangles and circles.
 
