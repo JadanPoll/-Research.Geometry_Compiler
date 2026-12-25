@@ -8,7 +8,7 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
 .example-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:8px 0}.example-card{display:flex;flex-direction:column;gap:4px;text-align:left;align-items:flex-start;border:1px solid #b9c7d2;border-radius:8px;padding:10px;min-height:96px}.example-card:hover{border-color:#174f77}.example-card span{font-size:13px;color:#465c70}#commandResults{max-height:280px;overflow:auto}input{font:inherit;border:1px solid #b9c7d2;border-radius:8px;padding:9px;min-height:42px;max-width:100%}details details{padding:8px} [hidden]{display:none!important}
 </style>
 </head><body><main>
-<header><strong>CAD &amp; PCB engines</strong><button id="portableOpen">Open file</button><input id="portableFile" type="file" accept=".stl,.step,.stp,.json" hidden><a href="#repository" onclick="document.getElementById('repoPanel').open=true">GitHub files</a><button type="button" id="appVersion" class="app-version" aria-label="Geometry Compiler version">v0.7.0</button></header>
+<header><strong>CAD &amp; PCB engines</strong><button id="portableOpen">Open file</button><input id="portableFile" type="file" accept=".stl,.step,.stp,.json" hidden><a href="#repository" onclick="document.getElementById('repoPanel').open=true">GitHub files</a><button type="button" id="appVersion" class="app-version" aria-label="Geometry Compiler version">v0.8.0</button></header>
 <details id="repoPanel"><summary id="repository">GitHub repository</summary>
 <form id="repoForm" class="row"><input id="repoUrl" type="text" placeholder="github.com/owner/repo or file URL" aria-label="GitHub repository URL" style="flex:1;min-width:150px;padding:9px"><button class="primary">Browse</button></form>
 <small>Public repositories. Paste a repository, folder or file URL. Add ?ref=branch to specify a branch or commit.</small>
@@ -4816,6 +4816,162 @@ if(workspace&&!document.getElementById('openLtspice')){
 }
 selectPart(selected);syncModel();
 window.FrontierLTspice=Object.freeze({open,close});
+})();
+</script>
+<script>
+(function(){
+'use strict';
+function solvePlaneStress(input){
+ const nx=Math.max(2,Math.min(12,Math.round(input.nx||8)));
+ const ny=Math.max(1,Math.min(6,Math.round(input.ny||3)));
+ const width=Number(input.width),height=Number(input.height),thickness=Number(input.thickness);
+ const young=Number(input.young),poisson=Number(input.poisson),load=Number(input.load);
+ if([width,height,thickness,young,poisson,load].some(v=>!Number.isFinite(v))||width<=0||height<=0||thickness<=0||young<=0||poisson<=-1||poisson>=0.5||load<=0)throw Error('Dimensions, material, and load are outside the supported range.');
+ const nodes=[];
+ for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++)nodes.push([width*i/nx,height*j/ny]);
+ const triangles=[];
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+  const a=j*(nx+1)+i,b=a+1,c=a+nx+1,d=c+1;
+  triangles.push([a,b,d],[a,d,c]);
+ }
+ const dofs=nodes.length*2,K=Array.from({length:dofs},()=>new Float64Array(dofs)),F=new Float64Array(dofs);
+ const factor=young/(1-poisson*poisson),D=[factor,factor*poisson,0,factor*poisson,factor,0,0,0,factor*(1-poisson)/2];
+ const elementData=[];
+ for(const ids of triangles){
+  const [p1,p2,p3]=ids.map(i=>nodes[i]),x1=p1[0],y1=p1[1],x2=p2[0],y2=p2[1],x3=p3[0],y3=p3[1];
+  const twiceA=(x2-x1)*(y3-y1)-(x3-x1)*(y2-y1),area=Math.abs(twiceA)/2;
+  if(area<1e-12)throw Error('Mesh contains a zero-area element.');
+  const sign=twiceA<0?-1:1;
+  const b=[(y2-y3)/twiceA,(y3-y1)/twiceA,(y1-y2)/twiceA];
+  const c=[(x3-x2)/twiceA,(x1-x3)/twiceA,(x2-x1)/twiceA];
+  const B=[
+   b[0],0,b[1],0,b[2],0,
+   0,c[0],0,c[1],0,c[2],
+   c[0],b[0],c[1],b[1],c[2],b[2]
+  ];
+  const DB=Array.from({length:3},(_,r)=>Array.from({length:6},(_,q)=>D[r*3]*B[q]+D[r*3+1]*B[6+q]+D[r*3+2]*B[12+q]));
+  const local=Array.from({length:6},(_,r)=>Array.from({length:6},(_,q)=>{
+   let v=0;for(let k=0;k<3;k++)v+=B[k*6+r]*DB[k][q];return v*area*thickness;
+  }));
+  const edofs=ids.flatMap(i=>[i*2,i*2+1]);
+  for(let r=0;r<6;r++)for(let q=0;q<6;q++)K[edofs[r]][edofs[q]]+=local[r][q];
+  elementData.push({ids,B,DB,area});
+ }
+ for(let j=0;j<=ny;j++){
+  const node=j*(nx+1)+nx,share=(j===0||j===ny)?0.5:1;
+  F[node*2+1]-=load*share/ny;
+ }
+ const originalF=F.slice(),originalK=K.map(row=>row.slice());
+ for(let j=0;j<=ny;j++)for(let axis=0;axis<2;axis++){
+  const dof=(j*(nx+1))*2+axis;
+  for(let r=0;r<dofs;r++){K[dof][r]=0;K[r][dof]=0;}
+  K[dof][dof]=1;F[dof]=0;
+ }
+ const A=K.map((row,i)=>{const out=new Float64Array(dofs+1);out.set(row);out[dofs]=F[i];return out;});
+ for(let col=0;col<dofs;col++){
+  let pivot=col;for(let row=col+1;row<dofs;row++)if(Math.abs(A[row][col])>Math.abs(A[pivot][col]))pivot=row;
+  if(Math.abs(A[pivot][col])<1e-14)throw Error('The model is singular. Check the supports and mesh.');
+  if(pivot!==col)[A[pivot],A[col]]=[A[col],A[pivot]];
+  const p=A[col][col];for(let k=col;k<=dofs;k++)A[col][k]/=p;
+  for(let row=0;row<dofs;row++)if(row!==col){const q=A[row][col];if(q!==0)for(let k=col;k<=dofs;k++)A[row][k]-=q*A[col][k];}
+ }
+ const u=Float64Array.from(A, row=>row[dofs]);
+ const stresses=elementData.map(({ids,B,DB,area})=>{
+  const ue=ids.flatMap(i=>[u[i*2],u[i*2+1]]);
+  const strain=Array.from({length:3},(_,r)=>B.slice(r*6,r*6+6).reduce((sum,v,i)=>sum+v*ue[i],0));
+  const stress=DB.map(row=>row.reduce((sum,v,i)=>sum+v*ue[i],0));
+  const [sx,sy,tau]=stress,vm=Math.sqrt(Math.max(0,sx*sx-sx*sy+sy*sy+3*tau*tau));
+  return {stress,vm,area};
+ });
+ const reactions=Array.from({length:dofs},(_,r)=>{let v=-originalF[r];for(let c=0;c<dofs;c++)v+=originalK[r][c]*u[c];return v;});
+ return {nodes,triangles,displacements:Array.from(u),stresses,maxStress:Math.max(...stresses.map(s=>s.vm)),maxDisplacement:Math.max(...nodes.map((_,i)=>Math.hypot(u[i*2],u[i*2+1]))),reactions:reactions.slice(0,(ny+1)*2),nx,ny,units:'N, mm, MPa'};
+}
+let worker=null,sequence=0;
+const pending=new Map();
+function run(input){
+ if(!worker){
+  const src='const solve='+solvePlaneStress.toString()+';self.onmessage=e=>{try{self.postMessage({id:e.data.id,result:solve(e.data.input)})}catch(error){self.postMessage({id:e.data.id,error:error.message||String(error)})}};';
+  const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));worker=new Worker(url);setTimeout(()=>URL.revokeObjectURL(url),30000);
+  worker.onmessage=e=>{const p=pending.get(e.data.id);if(!p)return;pending.delete(e.data.id);e.data.error?p.reject(Error(e.data.error)):p.resolve(e.data.result);};
+  worker.onerror=e=>{for(const p of pending.values())p.reject(Error(e.message||'FEA worker failed.'));pending.clear();worker.terminate();worker=null;};
+ }
+ const id=++sequence;
+ return new Promise((resolve,reject)=>{pending.set(id,{resolve,reject});worker.postMessage({id,input});});
+}
+window.FrontierFEAEngine=Object.freeze({run,solver:'linear 2D plane-stress CST · in-browser worker',model:'N, mm, MPa'});
+})();
+</script>
+<script>
+(function(){
+'use strict';
+if(window.FrontierMechanical)return;
+const style=document.createElement('style');
+style.textContent=[
+'#mechanicalWorkspace{position:fixed;inset:0;z-index:100001;background:#22272c;color:#e7eaed;font:13px Arial,sans-serif;display:flex;flex-direction:column}',
+'#mechanicalWorkspace[hidden]{display:none!important}.mw-title{height:32px;background:#32383e;display:flex;align-items:center;padding:0 10px;gap:12px}.mw-brand{color:#f1a33c;font-weight:bold}.mw-doc{flex:1;color:#c3c8cc}.mw-title button,.mw-menu button,.mw-ribbon button,.mw-tree button,.mw-actions button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;padding:6px 9px;min-height:28px}.mw-title button:hover,.mw-menu button:hover,.mw-ribbon button:hover,.mw-tree button:hover{background:#414950;border-color:#626a71}',
+'.mw-menu{height:31px;background:#3a4046;display:flex;align-items:center;padding:0 7px;border-bottom:1px solid #16191b}.mw-menu button{padding:4px 10px}.mw-ribbon{min-height:54px;background:#2d3338;display:flex;align-items:center;gap:5px;padding:5px 9px;border-bottom:1px solid #151719}.mw-ribbon .mw-run{background:#b76527;border-color:#e09251;color:white;font-weight:bold}.mw-ribbon .mw-group{border-left:1px solid #505960;padding-left:10px;margin-left:3px}.mw-ribbon .mw-spacer{flex:1}',
+'.mw-work{flex:1;min-height:0;display:grid;grid-template-columns:205px minmax(260px,1fr) 260px}.mw-tree{background:#292f34;border-right:1px solid #141719;overflow:auto;padding:8px}.mw-tree-head,.mw-inspector-head{font-weight:bold;color:#f0a23d;padding:6px 4px}.mw-tree button{display:block;width:100%;text-align:left;border-radius:3px}.mw-tree button[aria-pressed=true]{background:#514235;border-color:#a66a35}.mw-tree .mw-indent{padding-left:22px;color:#c9cdd0}.mw-view{position:relative;background:#1f2529;min-width:0;display:flex;flex-direction:column}.mw-viewbar{height:30px;display:flex;align-items:center;gap:12px;background:#292f34;padding:0 9px;color:#c2c8cc}.mw-canvas{width:100%;height:100%;min-height:200px;display:block;touch-action:none}.mw-overlay{position:absolute;left:12px;top:42px;background:#2a3035e8;border:1px solid #525b61;padding:8px 10px;pointer-events:none;line-height:1.5}.mw-right{background:#292f34;border-left:1px solid #141719;overflow:auto;padding:10px}.mw-inspector-head{border-bottom:1px solid #495159;padding:5px 0 9px}.mw-form{display:grid;gap:10px;padding:11px 2px}.mw-form label{display:grid;gap:4px;color:#cbd0d3}.mw-form input,.mw-form select{width:100%;padding:6px;background:#1f2529;border:1px solid #586168;border-radius:3px;color:#f3f4f5;min-height:32px}.mw-units{font-size:11px;color:#aeb6bb}.mw-actions{display:flex;gap:6px;flex-wrap:wrap}.mw-actions button{border-color:#596268;background:#363d42}.mw-bottom{height:145px;min-height:95px;max-height:36vh;border-top:1px solid #151719;background:#282e33;display:grid;grid-template-columns:1fr 280px}.mw-results{padding:8px 12px;overflow:auto}.mw-result-title{font-weight:bold;color:#e9a144;margin-bottom:6px}.mw-result-line{color:#c7cdd1;line-height:1.6}.mw-status{background:#1d2226;border-left:1px solid #141719;padding:8px;color:#c3c8cc;overflow:auto}.mw-status strong{color:#e9a144}.mw-version{position:absolute;right:12px;bottom:12px;background:#30383f;border:1px solid #67727a;border-radius:18px;padding:5px 10px;color:#f0a23d}',
+'@media(max-width:850px){.mw-work{grid-template-columns:135px minmax(170px,1fr) 205px}.mw-right{display:block;padding:7px}.mw-bottom{grid-template-columns:1fr 180px}}@media(max-width:560px){.mw-work{grid-template-columns:1fr}.mw-tree{display:none}.mw-bottom{height:120px;grid-template-columns:1fr}.mw-status{display:none}.mw-ribbon{overflow:auto;flex-wrap:nowrap}.mw-ribbon .mw-spacer{display:none}}'
+].join('');
+document.head.append(style);
+const shell=document.createElement('div');shell.id='mechanicalWorkspace';shell.hidden=true;
+shell.innerHTML=[
+'<div class="mw-title"><span class="mw-brand">ANSYS</span><span class="mw-doc">Workbench · Static Structural · Cantilever plate study</span><button id="mwClose">Return to Workshop</button></div>',
+'<nav class="mw-menu"><button>File</button><button>Project</button><button>View</button><button>Tools</button><span class="mw-units" style="margin-left:auto">Metric (N, mm, MPa)</span></nav>',
+'<div class="mw-ribbon"><button id="mwModel">Model</button><button id="mwMesh">Generate Mesh</button><button id="mwSolve" class="mw-run">Solve ▶</button><span class="mw-group">Results</span><button id="mwStress">Equivalent Stress</button><button id="mwDeflection">Total Deformation</button><span class="mw-spacer"></span><button id="mwFit">Fit</button></div>',
+'<div class="mw-work"><aside class="mw-tree"><div class="mw-tree-head">Outline</div><button data-node="project" aria-pressed="true">▾ Static Structural</button><button data-node="geometry" class="mw-indent">▾ Geometry · Plate</button><button data-node="material" class="mw-indent">▸ Material · Structural steel</button><button data-node="mesh" class="mw-indent">▸ Mesh</button><button data-node="support" class="mw-indent">▸ Fixed Support</button><button data-node="load" class="mw-indent">▸ Force</button><button data-node="solution" class="mw-indent">▾ Solution</button><button data-node="stress" class="mw-indent">Equivalent Stress</button><button data-node="deformation" class="mw-indent">Total Deformation</button><div class="mw-units" style="padding:10px 4px">Study: Linear elastic · 2D plane stress</div></aside>',
+'<main class="mw-view"><div class="mw-viewbar"><span>Graphics</span><span id="mwViewLabel">Geometry</span><span style="margin-left:auto">XY Plane</span></div><canvas id="mwCanvas"></canvas><div class="mw-overlay" id="mwOverlay">Cantilever plate<br>Fixed left edge · downward tip load</div><span class="mw-version">Workshop FEA · v0.8.0</span></main>',
+'<aside class="mw-right"><div class="mw-inspector-head" id="mwInspectorTitle">Geometry: Plate</div><div class="mw-form"><label>Length <span><input id="mwWidth" type="number" value="120" min="20" max="500" step="10"></span></label><label>Height <span><input id="mwHeight" type="number" value="30" min="10" max="150" step="5"></span></label><label>Thickness <span><input id="mwThickness" type="number" value="3" min="0.5" max="25" step="0.5"></span></label><label>Tip load <span><input id="mwLoad" type="number" value="100" min="1" max="10000" step="10"></span></label><label>Young’s modulus <span><input id="mwYoung" type="number" value="200000" min="100" max="1000000" step="1000"></span></label><label>Poisson ratio <span><input id="mwPoisson" type="number" value="0.3" min="0" max="0.49" step="0.01"></span></label><label>Mesh divisions <span class="mw-actions"><input id="mwNX" type="number" value="8" min="2" max="12"><input id="mwNY" type="number" value="3" min="1" max="6"></span></label><div class="mw-units">Length/thickness: mm · load: N · modulus/results: MPa</div><div class="mw-actions"><button id="mwReset">Restore study</button></div></div></aside></div>',
+'<footer class="mw-bottom"><div class="mw-results"><div class="mw-result-title" id="mwResultTitle">Analysis status</div><div class="mw-result-line" id="mwResult">Set the plate, material, support, and tip load, then select Solve.</div></div><div class="mw-status"><strong>Messages</strong><div id="mwMessages">Ready to solve. Engine loads locally in a worker.</div></div></footer>'
+].join('');
+document.body.append(shell);
+const $=id=>shell.querySelector('#'+id),canvas=$('mwCanvas'),ctx=canvas.getContext('2d');
+let result=null,view='geometry',selected='geometry',drag=null;
+function model(){return {width:Number($('mwWidth').value),height:Number($('mwHeight').value),thickness:Number($('mwThickness').value),load:Number($('mwLoad').value),young:Number($('mwYoung').value),poisson:Number($('mwPoisson').value),nx:Number($('mwNX').value),ny:Number($('mwNY').value)};}
+function resize(){const r=canvas.getBoundingClientRect(),d=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*d));canvas.height=Math.max(1,Math.round(r.height*d));ctx.setTransform(d,0,0,d,0,0);draw();}
+function draw(){
+ const r=canvas.getBoundingClientRect(),w=r.width,h=r.height;if(!w||!h)return;
+ ctx.clearRect(0,0,w,h);ctx.fillStyle='#1f2529';ctx.fillRect(0,0,w,h);
+ const m=model(),pad=55,s=Math.min((w-pad*2)/m.width,(h-pad*2)/m.height),pw=m.width*s,ph=m.height*s,x0=(w-pw)/2,y0=(h-ph)/2;
+ ctx.strokeStyle='#39434a';ctx.lineWidth=1;
+ for(let x=x0%24;x<w;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+ for(let y=y0%24;y<h;y+=24){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+ ctx.fillStyle='#557b92';ctx.strokeStyle='#a9bcc7';ctx.lineWidth=1;
+ if(result&&view==='stress'){
+  const max=result.maxStress||1;
+  result.triangles.forEach((t,i)=>{const p=t.map(n=>[x0+result.nodes[n][0]*s,y0+ph-result.nodes[n][1]*s]);const q=result.stresses[i].vm/max;ctx.beginPath();ctx.moveTo(...p[0]);ctx.lineTo(...p[1]);ctx.lineTo(...p[2]);ctx.closePath();ctx.fillStyle='hsl('+(220-220*q)+',78%,'+(45+5*q)+'%)';ctx.fill();ctx.strokeStyle='#253039';ctx.stroke();});
+ }else{
+  ctx.fillRect(x0,y0,pw,ph);ctx.strokeRect(x0,y0,pw,ph);
+  const nx=m.nx,ny=m.ny;ctx.strokeStyle='#9cb4c1';ctx.lineWidth=1;
+  for(let i=1;i<nx;i++){ctx.beginPath();ctx.moveTo(x0+pw*i/nx,y0);ctx.lineTo(x0+pw*i/nx,y0+ph);ctx.stroke();}
+  for(let j=1;j<ny;j++){ctx.beginPath();ctx.moveTo(x0,y0+ph*j/ny);ctx.lineTo(x0+pw,y0+ph*j/ny);ctx.stroke();}
+  ctx.strokeStyle='#53636d';for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const xa=x0+pw*i/nx,xb=x0+pw*(i+1)/nx,ya=y0+ph*j/ny,yb=y0+ph*(j+1)/ny;ctx.beginPath();ctx.moveTo(xa,ya);ctx.lineTo(xb,yb);ctx.lineTo(xb,ya);ctx.moveTo(xa,yb);ctx.lineTo(xb,ya);ctx.stroke();}
+ }
+ ctx.strokeStyle='#f0a23d';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x0,y0-5);ctx.lineTo(x0,y0+ph+5);ctx.stroke();
+ ctx.fillStyle='#f0a23d';ctx.font='12px Arial';ctx.fillText('FIXED',x0-18,y0-13);
+ ctx.strokeStyle='#e05252';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x0+pw+10,y0+ph/2-24);ctx.lineTo(x0+pw+10,y0+ph/2+15);ctx.lineTo(x0+pw+4,y0+ph/2+6);ctx.moveTo(x0+pw+10,y0+ph/2+15);ctx.lineTo(x0+pw+16,y0+ph/2+6);ctx.stroke();ctx.fillStyle='#f07872';ctx.fillText(model().load+' N',x0+pw+18,y0+ph/2+4);
+ if(result&&view==='deformation'){
+  const scale=Math.min(8,Math.max(1,Math.min(pw,ph)*.12/(result.maxDisplacement||1)));ctx.strokeStyle='#f0a23d';ctx.lineWidth=1.5;
+  result.triangles.forEach(t=>{const p=t.map(i=>[x0+(result.nodes[i][0]+result.displacements[i*2]*scale)*s,y0+ph-(result.nodes[i][1]+result.displacements[i*2+1]*scale)*s]);ctx.beginPath();ctx.moveTo(...p[0]);ctx.lineTo(...p[1]);ctx.lineTo(...p[2]);ctx.closePath();ctx.stroke();});
+ }
+ ctx.fillStyle='#bbc5cb';ctx.font='12px Arial';ctx.fillText('Plate: '+m.width+' × '+m.height+' × '+m.thickness+' mm',x0,y0+ph+25);
+}
+function say(message){$('mwMessages').textContent=message;}
+function solve(){
+ const m=model();$('mwSolve').disabled=true;say('Assembling stiffness matrix and solving in worker…');
+ window.FrontierFEAEngine.run(m).then(r=>{result=r;view='stress';$('mwViewLabel').textContent='Equivalent Stress';$('mwResultTitle').textContent='Solution · Equivalent (von Mises) Stress';$('mwResult').textContent='Maximum: '+r.maxStress.toPrecision(4)+' MPa · Max deformation: '+r.maxDisplacement.toPrecision(4)+' mm · '+r.triangles.length+' triangular elements · '+r.units;say('Solved. Linear elastic plane-stress result; stress is elementwise constant.');draw();}).catch(e=>{say('Solve failed: '+(e.message||e));}).finally(()=>{$('mwSolve').disabled=false;});
+}
+function show(which){view=which;$('mwViewLabel').textContent=which==='stress'?'Equivalent Stress':which==='deformation'?'Total Deformation':'Geometry';draw();}
+function open(){window.GeometryShopFloor?.close();window.FrontierLTspice?.close();const g=document.getElementById('geometryShell');if(g)g.hidden=true;shell.hidden=false;resize();}
+function close(){shell.hidden=true;const g=document.getElementById('geometryShell');if(g)g.hidden=false;const b=document.getElementById('openMechanical');if(b)b.setAttribute('aria-pressed','false');}
+shell.querySelectorAll('[data-node]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.node;shell.querySelectorAll('[data-node]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));const labels={geometry:'Geometry: Plate',material:'Material: Structural steel',mesh:'Mesh',support:'Fixed Support',load:'Force',solution:'Solution',stress:'Equivalent Stress',deformation:'Total Deformation',project:'Static Structural'};$('mwInspectorTitle').textContent=labels[selected]||'Static Structural';if(selected==='stress')show('stress');if(selected==='deformation')show('deformation');}));
+$('mwClose').addEventListener('click',close);$('mwSolve').addEventListener('click',solve);$('mwStress').addEventListener('click',()=>show('stress'));$('mwDeflection').addEventListener('click',()=>show('deformation'));$('mwModel').addEventListener('click',()=>show('geometry'));$('mwMesh').addEventListener('click',()=>{result=null;show('geometry');say('Mesh generated: '+(model().nx*model().ny*2)+' linear triangular elements.');$('mwResult').textContent='Mesh ready · '+(model().nx*model().ny*2)+' elements · '+((model().nx+1)*(model().ny+1))+' nodes';});
+$('mwFit').addEventListener('click',resize);$('mwReset').addEventListener('click',()=>{[['mwWidth','120'],['mwHeight','30'],['mwThickness','3'],['mwLoad','100'],['mwYoung','200000'],['mwPoisson','0.3'],['mwNX','8'],['mwNY','3']].forEach(([id,v])=>$(id).value=v);result=null;show('geometry');$('mwResult').textContent='Study restored. Select Solve to calculate.';say('Ready to solve.');});
+shell.querySelectorAll('input').forEach(i=>i.addEventListener('input',()=>{result=null;show('geometry');$('mwResultTitle').textContent='Analysis status';$('mwResult').textContent='Model changed; solve again to update results.';}));
+window.addEventListener('resize',()=>{if(!shell.hidden)resize();});window.addEventListener('keydown',e=>{if(!shell.hidden&&e.key==='Escape')close();});
+const workspace=document.querySelector('#geometryShell .workspace-switch');
+if(workspace&&!document.getElementById('openMechanical')){const b=document.createElement('button');b.id='openMechanical';b.type='button';b.textContent='ANSYS';b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>{open();b.setAttribute('aria-pressed','true');});const shop=document.getElementById('openMachine');workspace.insertBefore(b,shop||null);}
+window.FrontierMechanical=Object.freeze({open,close});
 })();
 </script>
 </body></html>
