@@ -63,7 +63,8 @@ function solvePlaneStress(input){
   return {stress,vm,area};
  });
  const reactions=Array.from({length:dofs},(_,r)=>{let v=-originalF[r];for(let c=0;c<dofs;c++)v+=originalK[r][c]*u[c];return v;});
- return {nodes,triangles,displacements:Array.from(u),stresses,maxStress:Math.max(...stresses.map(s=>s.vm)),maxDisplacement:Math.max(...nodes.map((_,i)=>Math.hypot(u[i*2],u[i*2+1]))),reactions:reactions.slice(0,(ny+1)*2),nx,ny,units:'N, mm, MPa'};
+ const supportReactions=Array.from({length:ny+1},(_,j)=>{const i=j*(nx+1)*2;return [reactions[i],reactions[i+1]];});
+ return {nodes,triangles,displacements:Array.from(u),stresses,maxStress:Math.max(...stresses.map(s=>s.vm)),maxDisplacement:Math.max(...nodes.map((_,i)=>Math.hypot(u[i*2],u[i*2+1]))),reactions:supportReactions,nx,ny,units:'N, mm, MPa'};
 }
 let worker=null,sequence=0;
 const pending=new Map();
