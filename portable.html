@@ -8,7 +8,7 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
 .example-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:8px 0}.example-card{display:flex;flex-direction:column;gap:4px;text-align:left;align-items:flex-start;border:1px solid #b9c7d2;border-radius:8px;padding:10px;min-height:96px}.example-card:hover{border-color:#174f77}.example-card span{font-size:13px;color:#465c70}#commandResults{max-height:280px;overflow:auto}input{font:inherit;border:1px solid #b9c7d2;border-radius:8px;padding:9px;min-height:42px;max-width:100%}details details{padding:8px} [hidden]{display:none!important}
 </style>
 </head><body><main>
-<header><strong>CAD &amp; PCB engines</strong><button id="portableOpen">Open file</button><input id="portableFile" type="file" accept=".stl,.step,.stp,.json" hidden><a href="#repository" onclick="document.getElementById('repoPanel').open=true">GitHub files</a><button type="button" id="appVersion" class="app-version" aria-label="Geometry Compiler version">v0.5.0</button></header>
+<header><strong>CAD &amp; PCB engines</strong><button id="portableOpen">Open file</button><input id="portableFile" type="file" accept=".stl,.step,.stp,.json" hidden><a href="#repository" onclick="document.getElementById('repoPanel').open=true">GitHub files</a><button type="button" id="appVersion" class="app-version" aria-label="Geometry Compiler version">v0.6.0</button></header>
 <details id="repoPanel"><summary id="repository">GitHub repository</summary>
 <form id="repoForm" class="row"><input id="repoUrl" type="text" placeholder="github.com/owner/repo or file URL" aria-label="GitHub repository URL" style="flex:1;min-width:150px;padding:9px"><button class="primary">Browse</button></form>
 <small>Public repositories. Paste a repository, folder or file URL. Add ?ref=branch to specify a branch or commit.</small>
@@ -4041,7 +4041,7 @@ const stations={
 };
 const state={
  bandsaw:{fence:SAW_TARGET_MM+SAW_KERF_MM,clamp:false,extraction:false,power:false,estop:false,cutWidth:null,offcutWidth:null},
- printer:{preheat:false,homed:false,queued:false},
+ printer:{preheat:false,homed:false,queued:false,layerHeight:.2,preview:null},
  laser:{lid:false,extraction:false,focus:0,framed:false,frameProgress:-1},
  bench:{clamped:false,measurement:20,axis:'x',workpiece:null}
 };
@@ -4179,6 +4179,42 @@ function appendPartMesh(out,source,dimensions,origin,scale){
   out.faceColors.push(Array.isArray(color)&&color.length>=3?color:C.orange);
  }
 }
+function sliceMeshLayer(mesh,z){
+ const segments=[],epsilon=1e-7;
+ for(const face of mesh.faces){
+  const hits=[];
+  for(let i=0;i<face.length;i++){
+   const a=mesh.vertices[face[i]],b=mesh.vertices[face[(i+1)%face.length]];
+   if((a[2]<=z)===(b[2]<=z))continue;
+   const t=(z-a[2])/(b[2]-a[2]),point=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+   if(!hits.some(p=>Math.hypot(p[0]-point[0],p[1]-point[1])<epsilon))hits.push(point);
+  }
+  for(let i=0;i+1<hits.length;i+=2)segments.push([hits[i],hits[i+1]]);
+ }
+ return segments;
+}
+function createPrinterLayer(mesh,layerHeight,index){
+ const dimensions=meshDimensions(mesh);if(!dimensions||dimensions.size[2]<=0)return null;
+ const count=Math.max(1,Math.ceil(dimensions.size[2]/layerHeight)),layer=clamp(index|0,0,count-1);
+ const z=dimensions.min[2]+Math.min(dimensions.size[2],(layer+.5)*layerHeight);
+ return {layer,count,layerHeight,z,segments:sliceMeshLayer(mesh,z)};
+}
+function appendPrinterLayer(out,preview,dimensions){
+ if(!preview?.segments?.length)return;
+ const center=[(dimensions.min[0]+dimensions.max[0])/2,(dimensions.min[1]+dimensions.max[1])/2];
+ const z=.86+(preview.z-dimensions.min[2])*MM_TO_SCENE,half=.006,offset=out.vertices.length;
+ for(const [a,b] of preview.segments){
+  const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(length<1e-6)continue;
+  const nx=-dy/length*half,ny=dx/length*half,start=out.vertices.length;
+  out.vertices.push(
+   [3.23+(a[0]-center[0])*MM_TO_SCENE+nx,-1.67+(a[1]-center[1])*MM_TO_SCENE+ny,z],
+   [3.23+(a[0]-center[0])*MM_TO_SCENE-nx,-1.67+(a[1]-center[1])*MM_TO_SCENE-ny,z],
+   [3.23+(b[0]-center[0])*MM_TO_SCENE-nx,-1.67+(b[1]-center[1])*MM_TO_SCENE-ny,z],
+   [3.23+(b[0]-center[0])*MM_TO_SCENE+nx,-1.67+(b[1]-center[1])*MM_TO_SCENE+ny,z]
+  );
+  out.faces.push([start,start+1,start+2,start+3]);out.faceColors.push(C.orange);
+ }
+}
 function convexHull(points){
  const sorted=[...new Map(points.map(p=>[p[0].toFixed(4)+','+p[1].toFixed(4),p])).values()].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
  if(sorted.length<3)return sorted;
@@ -4259,7 +4295,8 @@ function sceneWithCadPreview(){
  if(!source||!dimensions)return combined;
  const mmToScene=MM_TO_SCENE;
  // One CAD artifact follows the user through three stations: print, laser layout and bench inspection.
- appendPartMesh(combined,source,dimensions,[3.23,-1.67,.86],mmToScene);
+ if(state.printer.preview)appendPrinterLayer(combined,state.printer.preview,dimensions);
+ else appendPartMesh(combined,source,dimensions,[3.23,-1.67,.86],mmToScene);
  appendLaserFootprint(combined,laserPath);
  if(!state.bench.workpiece)appendPartMesh(combined,source,dimensions,[.10,1.80,1.22],mmToScene);
  return combined;
@@ -4286,8 +4323,8 @@ function updateWorldDisplayContent(){
   ['FENCE',b.fence+' mm'],['CLAMP',b.clamp?'SECURED':'OPEN'],['EXTRACTION',b.extraction?'ON':'OFF'],['BLADE',b.power?'ON':'OFF'],['PART',b.cutWidth===null?'RAW STOCK':b.cutWidth+' mm CUT']
  ],b.estop?'EMERGENCY STOP':b.cutWidth!==null?'CUT COMPLETE':sawSafe?'READY TO CUT':'SETUP REQUIRED',sawSafe&&b.power);
  makeWorldDisplay('printer','KLIPPER · MAINSAIL',[
-  ['HOTEND',printer.preheat?'205 °C':'22 °C'],['BED',printer.preheat?'60 °C':'22 °C'],['AXES',printer.homed?'HOMED':'NOT HOMED'],['FILE',hasCad?'CAD PREVIEW · UNSLICED':printer.queued?'enclosure.stl':'NO FILE']
- ],printer.preheat&&printer.homed&&printer.queued?'READY · NO G-CODE':'JOB NOT READY',printer.preheat&&printer.homed&&printer.queued);
+  ['HOTEND',printer.preheat?'205 °C':'22 °C'],['BED',printer.preheat?'60 °C':'22 °C'],['AXES',printer.homed?'HOMED':'NOT HOMED'],['FILE',printer.preview?'CAD LAYER PREVIEW':hasCad?'CAD · UNSLICED':'NO CAD MODEL']
+ ],printer.preview?'LAYER PREVIEW · NO G-CODE':'JOB NOT READY',!!printer.preview);
  const laserFits=!!dimensions&&dimensions.size[0]<=285&&dimensions.size[1]<=220;
  makeWorldDisplay('laser','GRBL · WORKCELL',[
   ['LID',laser.lid?'CLOSED':'OPEN'],['EXTRACTION',laser.extraction?'ON':'OFF'],['CAD BED',dimensions?dimensions.size[0].toFixed(0)+'×'+dimensions.size[1].toFixed(0)+' mm':'NO PART'],['BED FIT',laserFits?'FITS':'CHECK SIZE']
@@ -4427,17 +4464,42 @@ function renderPrinter(){
  const screen=document.createElement('div');screen.className='shop-mainsail-screen';
  screen.innerHTML='<div class="shop-screen-head"><strong>MAINSAIL</strong><span>Voron · Klipper</span></div><div class="shop-temp-row"></div><div class="shop-screen-job"></div>';
  const temps=screen.querySelector('.shop-temp-row');temps.append(tempTile('HOTEND',s.preheat?'205':'22','°C'),tempTile('BED',s.preheat?'60':'22','°C'));
- const job=screen.querySelector('.shop-screen-job');job.textContent=s.queued?'enclosure.stl · selected · needs slicing':'Files · no sliced G-code available';
- const intro=document.createElement('p');intro.textContent=activeCadMesh()?'The active CAD mesh is shown on the build plate at millimetre scale. Slicing to G-code is not implemented.':'Open or generate a CAD model to see it on the build plate. Slicing to G-code is not implemented.';
+ const job=screen.querySelector('.shop-screen-job');
+ const hasModel=!!activeCadMesh();
+ job.textContent=s.preview?'CAD layer '+(s.preview.layer+1)+'/'+s.preview.count+' · perimeter preview':hasModel?'CAD model · unsliced':'Files · no CAD model loaded';
+ const intro=document.createElement('p');intro.textContent='Slice the active CAD mesh into inspectable perimeter layers. This preview makes no G-code.';
  const controls=document.createElement('div');controls.className='shop-control-bank';
  controls.append(uiButton(s.preheat?'Cool down':'Preheat PLA',()=>{s.preheat=!s.preheat;renderStation();},'shop-control-button'));
  controls.append(uiButton(s.homed?'Homed':'Home axes',()=>{s.homed=true;renderStation();},'shop-control-button'));
- controls.append(uiButton(s.queued?'File selected':'Select enclosure.stl',()=>{s.queued=true;renderStation();},'shop-control-button'));
+ const height=document.createElement('select');height.setAttribute('aria-label','Layer height');
+ for(const value of [.12,.20,.28])height.add(new Option(value.toFixed(2)+' mm layers',String(value)));
+ height.value=String(s.layerHeight);controls.append(height);
+ const slice=uiButton('Slice model',()=>setLayer(0),'shop-control-button');
  const print=uiButton('Print · unavailable',()=>{},'shop-control-button');print.disabled=true;
- const checks=document.createElement('ol');checks.className='shop-checklist';
- checks.innerHTML='<li class="'+(s.preheat?'done':'')+'">Preheat target '+(s.preheat?'✓':'○')+'</li><li class="'+(s.homed?'done':'')+'">Home axes '+(s.homed?'✓':'○')+'</li><li class="'+(s.queued?'done':'')+'">Select model file '+(s.queued?'✓':'○')+'</li><li>Slice to G-code · not implemented</li>';
- const status=document.createElement('p');status.className='shop-panel-status';status.textContent=s.preheat&&s.homed&&s.queued?'Machine staged; no G-code is available to print.':'Setup in progress';
- wrap.append(intro,card('Detailed printer assembly',printerModelEmbed()),card('Klipper console · Mainsail-style',screen),card('Controls',controls),card('Job readiness',checks),status);panel.append(wrap);
+ const scrubber=document.createElement('input');scrubber.type='range';scrubber.min='0';scrubber.max='0';scrubber.value='0';scrubber.disabled=true;scrubber.setAttribute('aria-label','Preview layer');scrubber.style.width='100%';
+ const layerLabel=document.createElement('p');layerLabel.className='shop-panel-status';
+ const status=document.createElement('p');status.className='shop-panel-status';
+ function setLayer(index){
+  const source=activeCadMesh();if(!source)return;
+  s.layerHeight=Number(height.value);s.preview=createPrinterLayer(source,s.layerHeight,index);s.queued=!!s.preview;
+  if(s.preview){
+   scrubber.max=String(s.preview.count-1);scrubber.value=String(s.preview.layer);scrubber.disabled=false;
+   layerLabel.textContent='Layer '+(s.preview.layer+1)+' / '+s.preview.count+' · '+s.preview.segments.length+' perimeter segments · '+s.layerHeight.toFixed(2)+' mm';
+  }
+  refresh();
+ }
+ function refresh(){
+  const available=!!activeCadMesh();
+  slice.disabled=!available;print.disabled=true;
+  if(!s.preview)layerLabel.textContent=available?'Choose a layer height, then slice the model.':'Open or generate a CAD model first.';
+  status.textContent=s.preview
+   ?'Layer preview only · no infill, supports, extrusion simulation or G-code.'
+   :'Home and preheat are practice controls; print output is unavailable.';
+  syncWorldDisplays();
+ }
+ height.addEventListener('change',()=>{s.layerHeight=Number(height.value);s.preview=null;s.queued=false;scrubber.disabled=true;refresh();});
+ scrubber.addEventListener('input',()=>setLayer(Number(scrubber.value)));
+ wrap.append(intro,card('Detailed printer assembly',printerModelEmbed()),card('Klipper console · Mainsail-style',screen),card('Machine setup',controls),card('Layer preview',row(slice,print)),scrubber,layerLabel,status);panel.append(wrap);refresh();
 }
 function tempTile(label,value,unit){const d=document.createElement('div');d.className='shop-temp-tile';d.innerHTML='<small>'+label+'</small><strong>'+value+'<span>'+unit+'</span></strong>';return d;}
 function renderLaser(){
@@ -4520,6 +4582,7 @@ function buildScene(){
  syncWorldDisplays();
 }
 window.addEventListener('geometry-workspace-change',()=>{
+ state.printer.preview=null;state.printer.queued=false;
  if(!sceneView)return;
  if(active)renderStation();
  else{sceneView.update(sceneWithCadPreview(),null);updateWorldDisplayContent();}
