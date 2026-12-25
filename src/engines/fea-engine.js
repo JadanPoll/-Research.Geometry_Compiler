@@ -40,7 +40,7 @@ function solvePlaneStress(input){
   const node=j*(nx+1)+nx,share=(j===0||j===ny)?0.5:1;
   F[node*2+1]-=load*share/ny;
  }
- const originalF=F.slice();
+ const originalF=F.slice(),originalK=K.map(row=>row.slice());
  for(let j=0;j<=ny;j++)for(let axis=0;axis<2;axis++){
   const dof=(j*(nx+1))*2+axis;
   for(let r=0;r<dofs;r++){K[dof][r]=0;K[r][dof]=0;}
@@ -62,7 +62,7 @@ function solvePlaneStress(input){
   const [sx,sy,tau]=stress,vm=Math.sqrt(Math.max(0,sx*sx-sx*sy+sy*sy+3*tau*tau));
   return {stress,vm,area};
  });
- const reactions=Array.from({length:dofs},(_,r)=>{let v=-originalF[r];for(let c=0;c<dofs;c++)v+=K[r][c]*u[c];return v;});
+ const reactions=Array.from({length:dofs},(_,r)=>{let v=-originalF[r];for(let c=0;c<dofs;c++)v+=originalK[r][c]*u[c];return v;});
  return {nodes,triangles,displacements:Array.from(u),stresses,maxStress:Math.max(...stresses.map(s=>s.vm)),maxDisplacement:Math.max(...nodes.map((_,i)=>Math.hypot(u[i*2],u[i*2+1]))),reactions:reactions.slice(0,(ny+1)*2),nx,ny,units:'N, mm, MPa'};
 }
 let worker=null,sequence=0;
