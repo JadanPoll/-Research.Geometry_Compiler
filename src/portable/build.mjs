@@ -42,7 +42,9 @@ const interactionPaths = [
   'src/precision-tools.js',
   'src/kicad-workspace.js',
   'src/shop-floor.js',
-  'src/diagnostics.js'
+  'src/diagnostics.js',
+  'src/engines/spice-engine.js',
+  'src/workspaces/ltspice-ui.js'
 ];
 const interactions = await Promise.all(interactionPaths.map(file => readFile(file, 'utf8')));
 shell = requireMarker(
