@@ -186,7 +186,7 @@ body.geometry-app > main {display:none!important}
 .shop-floor-experience[hidden]{display:none!important}
 .shop-floor-experience{position:fixed;inset:0;z-index:30000;display:flex;flex-direction:column;background:#151d22;color:#e5ecee;font:14px/1.45 system-ui,-apple-system,sans-serif}
 .shop-floor-top{display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 12px;border-bottom:1px solid #364249;background:#202a30}
-.shop-floor-top>div{display:grid;min-width:170px}.shop-floor-top>div strong{font-size:13px;letter-spacing:.12em;color:#f0a354}.shop-floor-top>div span{font-size:12px;color:#b7c4c8}
+.shop-floor-top>div:first-child{display:grid;min-width:165px}.shop-floor-top>div:first-child strong{font-size:13px;letter-spacing:.12em;color:#f0a354}.shop-floor-top>div:first-child span{font-size:12px;color:#b7c4c8}
 .shop-sim-tag{margin-left:auto;color:#aebbc0;font-size:10px;letter-spacing:.08em}
 .shop-floor-top button,.shop-controls button,.shop-waypoints button{min-height:36px;border:1px solid #53636b;border-radius:5px;background:#2b373e;color:#e5ecee;padding:6px 10px}
 .shop-floor-grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 330px}
@@ -264,3 +264,46 @@ body.geometry-app > main {display:none!important}
 .shop-world-screen-foot{margin-top:auto;padding:3px;background:#223036;color:#eeb66f;font-size:7px;line-height:1.25}
 
 #shopFloorExperience {inset:36px 0 0}
+
+/* Upgraded Playable Shop Floor HUD */
+.shop-quest-strip{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;overflow-x:auto;flex:0 1 auto}
+.shop-quest-chip{flex:none;width:auto;white-space:nowrap;min-height:26px!important;padding:2px 9px!important;border-radius:999px!important;font:700 10px/1.2 ui-monospace,SFMono-Regular,monospace!important;letter-spacing:.06em;border:1px solid #445660!important;background:#1a242a!important;color:#8fa3ad!important;cursor:pointer;transition:background .14s,color .14s,border-color .14s}
+.shop-quest-chip:hover{background:#24333b!important;color:#d6e3e8!important}
+.shop-quest-chip.done{background:#1d4232!important;border-color:#3ea875!important;color:#8ee8b6!important}
+.shop-controls select,.shop-controls input[type=text],.shop-controls input[type=number]{min-height:36px;padding:6px 9px;border:1px solid #536872;border-radius:5px;background:#162228;color:#eef4f6;font:12px system-ui,-apple-system,sans-serif;max-width:100%}
+.shop-controls select option{background:#162228;color:#eef4f6}
+.shop-hud-top{position:absolute;left:12px;right:12px;top:12px;z-index:4;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;pointer-events:none}
+.shop-quick-stations{display:flex;gap:5px;flex-wrap:wrap;pointer-events:auto}
+.shop-quick-stations button{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:4px 9px;border:1px solid #536872;border-radius:6px;background:#141f25dc;backdrop-filter:blur(6px);color:#dfe8ec;font:600 11px/1 system-ui,-apple-system,sans-serif;cursor:pointer;transition:transform .1s,border-color .14s,background .14s}
+.shop-quick-stations button:hover{background:#1f3039eb;border-color:#f0a354;transform:translateY(-1px)}
+.shop-quick-stations button.near{border-color:#f0a354;color:#ffd096;box-shadow:0 2px 10px #0006}
+.shop-quick-stations button.active{background:#f0a354;border-color:#f0a354;color:#141c21}
+.shop-quick-stations kbd,.shop-interact-prompt kbd,.shop-controls-legend kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:4px;background:#26363f;border:1px solid #637984;color:#f5c589;font:700 10px/1 ui-monospace,SFMono-Regular,monospace}
+.shop-quick-stations button.active kbd{background:#1c2429;border-color:#1c2429;color:#fff}
+.shop-carry-chip{display:inline-flex;align-items:center;gap:8px;padding:5px 10px;border-radius:999px;border:1px solid #e09145;background:#211912eb;color:#ffd6a6;font:700 11px/1 ui-monospace,SFMono-Regular,monospace;pointer-events:auto;box-shadow:0 4px 14px #0007}
+.shop-carry-dot{width:8px;height:8px;border-radius:50%;background:#f59e3d;box-shadow:0 0 8px #f59e3d}
+.shop-carry-chip button{min-height:22px;padding:2px 7px;border-radius:999px;border:1px solid #966638;background:#3a2819;color:#ffe2c0;font:700 10px/1 system-ui,sans-serif;cursor:pointer}
+.shop-interact-prompt{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);z-index:5;pointer-events:auto}
+.shop-interact-prompt button{display:inline-flex;align-items:center;gap:9px;min-height:42px;padding:8px 16px;border:1px solid #f0a354;border-radius:10px;background:#162229eb;backdrop-filter:blur(8px);color:#f7fbfc;font:700 13px/1.2 system-ui,-apple-system,sans-serif;cursor:pointer;box-shadow:0 8px 24px #0009;transition:transform .12s,background .12s}
+.shop-interact-prompt button:hover{background:#21343ff5;transform:translateY(-2px)}
+.shop-interact-prompt kbd{min-width:24px;height:24px;background:#f0a354;border-color:#ffd096;color:#141b1f;font-size:12px}
+.shop-panel-header-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.shop-back-btn{min-height:30px!important;padding:4px 9px!important;font-size:11px;white-space:nowrap}
+.shop-controls-legend{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;color:#cbd7dc}
+.shop-controls-legend>div{display:flex;align-items:center;gap:6px}
+.shop-artifact-status{margin:0;padding:7px 8px;border-radius:5px;background:#182227;color:#c9d6da;font:12px/1.4 ui-monospace,SFMono-Regular,monospace}
+.shop-printer-model{font-size:12px;color:#c5d1d5}
+.shop-printer-model summary{cursor:pointer;font-weight:600;padding:4px 0}
+.shop-printer-model a{color:#7cc2e8}
+.shop-touch-pad{display:none;position:absolute;left:12px;bottom:48px;z-index:5;flex-direction:column;align-items:center;gap:4px;user-select:none;touch-action:none}
+.shop-touch-mid{display:flex;gap:4px}
+.shop-touch-pad button{width:40px;height:40px;border-radius:10px;border:1px solid #6b808a;background:#162229cc;backdrop-filter:blur(4px);color:#eef4f6;font-size:15px;display:grid;place-items:center;cursor:pointer;touch-action:none}
+.shop-touch-pad button:active{background:#f0a354;color:#141c21;border-color:#f0a354}
+.shop-touch-pad .shop-touch-jump{background:#233742cc;color:#ffd096;font-size:17px}
+@media(hover:none) and (pointer:coarse),(max-width:760px){
+ .shop-touch-pad{display:flex}
+ .shop-quest-strip{display:none}
+ .shop-interact-prompt{bottom:58px}
+ .shop-quick-stations button{padding:4px 7px;font-size:10px}
+}
+

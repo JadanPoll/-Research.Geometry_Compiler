@@ -24,7 +24,7 @@ const bundle = await build({
 
 function requireMarker(source, marker, replacement, label) {
   if (!source.includes(marker)) throw new Error(label + ' is missing ' + marker);
-  return source.replace(marker, replacement);
+  return source.replace(marker, () => replacement);
 }
 function inlineScript(source) {
   return '<script>\n' + source.replace(/<\/script/gi, '<\\/script') + '\n</script>';

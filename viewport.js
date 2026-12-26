@@ -43,7 +43,7 @@ class Viewport{
    }`));
   g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));g.useProgram(p);
   this.attrs=['pos','nor','col'].map(n=>g.getAttribLocation(p,n));this.uni=Object.fromEntries(['eye','rightV','upV','forwardV','aspect','clip','orthoClip','ortho','distanceV','outlineOffset','outline','workshop'].map(n=>[n,g.getUniformLocation(p,n)]));
-  this.buffers=[g.createBuffer(),g.createBuffer(),g.createBuffer(),g.createBuffer()];
+  this.buffers=[g.createBuffer(),g.createBuffer(),g.createBuffer(),g.createBuffer(),g.createBuffer()];
   this.setAppearance('fusion');g.enable(g.DEPTH_TEST);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.status('Graphics context lost. Reload to restore.')});
   const xy=e=>[e.clientX,e.clientY];
@@ -186,7 +186,14 @@ class Viewport{
  setPrecisionDragLock(on){this.precisionDragLock=!!on&&this.precisionTouch;return this.precisionDragLock;}
  camera(){let dir=[Math.cos(this.pitch)*Math.cos(this.yaw),Math.cos(this.pitch)*Math.sin(this.yaw),Math.sin(this.pitch)];
   let eye=add(this.target,mul(dir,this.distance)),forward=mul(dir,-1),right=norm(cross(forward,[0,0,1])),up=cross(right,forward);return {eye,forward,right,up};}
- upload(i,arr){let g=this.gl,b=new Float32Array(arr);g.bindBuffer(g.ARRAY_BUFFER,this.buffers[i]);g.bufferData(g.ARRAY_BUFFER,b,g.STATIC_DRAW);this.buffers[i].count=b.length/9;}
+ upload(i,arr,usage){let g=this.gl,b=new Float32Array(arr);g.bindBuffer(g.ARRAY_BUFFER,this.buffers[i]);g.bufferData(g.ARRAY_BUFFER,b,usage||g.STATIC_DRAW);this.buffers[i].count=b.length/9;}
+ updateDynamic(mesh){let fill=[],g=this.gl;
+  if(mesh?.vertices?.length&&mesh?.faces?.length){
+   const dynTris=triangles(mesh);
+   for(const [a,b,c,fi] of dynTris){let f=mesh.faces[fi],n=normal(mesh,f),color=mesh.faceColors?.[fi]||[.92,.30,.08];for(let i of [a,b,c])fill.push(...mesh.vertices[i],...n,...color);}
+  }
+  this.upload(4,fill,g.DYNAMIC_DRAW);this.drawSoon();
+ }
  update(mesh,face){let started=performance.now();this.mesh=mesh;this.face=face;let fill=[],lines=[];this.tris=mesh?triangles(mesh):[];
   if(mesh){for(const [a,b,c,fi] of this.tris){let f=mesh.faces[fi],n=normal(mesh,f),color=mesh.faceColors?.[fi]||(this.appearance==='blender'?[.58,.58,.58]:this.appearance==='workshop'?[.53,.59,.64]:[.64,.72,.78]);for(let i of [a,b,c])fill.push(...mesh.vertices[i],...n,...color);}
    for(const f of mesh.faces)for(let j=0;j<f.length;j++)for(let i of [f[j],f[(j+1)%f.length]])lines.push(...mesh.vertices[i],0,0,0,.12,.24,.32);
@@ -233,7 +240,7 @@ class Viewport{
    }
    g.uniform2f(this.uni.outlineOffset,0,0);g.uniform1f(this.uni.outline,0);g.depthMask(true);g.enable(g.DEPTH_TEST);
   }
-  if(this.visible){g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1,1);draw(0,g.TRIANGLES);g.polygonOffset(-1,-1);draw(3,g.TRIANGLES);g.disable(g.POLYGON_OFFSET_FILL);if(this.showEdges!==false)draw(1,g.LINES);}this.drawMs=performance.now()-started;c.dispatchEvent(new Event('geometryviewportrender'));
+  if(this.visible){g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1,1);draw(0,g.TRIANGLES);draw(4,g.TRIANGLES);g.polygonOffset(-1,-1);draw(3,g.TRIANGLES);g.disable(g.POLYGON_OFFSET_FILL);if(this.showEdges!==false)draw(1,g.LINES);}this.drawMs=performance.now()-started;c.dispatchEvent(new Event('geometryviewportrender'));
  }
 }
 root.Viewport=Viewport;

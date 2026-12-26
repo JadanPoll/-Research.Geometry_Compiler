@@ -84,16 +84,16 @@ window.__FRONTIER_WORKSHOP_RELEASE_CHECK__=check;
 })();
 </script></head><body><p>Opening the self-contained workspace… <a href="./portable.html">Open it here</a>.</p><script>
 (function(){
- const start=()=>{
-  if(window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)return;
-  const source=decodeURIComponent(location.search.slice(1));
-  if(location.hostname==='htmlpreview.github.io'){
-   const target=source.replace(/\/engines\.html(?:[?#].*)?$/,'/portable.html');
-   if(target!==source){location.replace(location.origin+'/?'+target);return;}
+ const start = () => {
+  if (window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__) return;
+  const source = decodeURIComponent(location.search.slice(1));
+  if (location.hostname === 'htmlpreview.github.io') {
+   const target = source.replace(/\/engines\.html(?:[?#].*)?$/, '/portable.html');
+   if (target !== source) { location.replace(location.origin + '/?' + target); return; }
   }
-  location.replace(new URL('./portable.html',location.href).href);
+  location.replace(new URL('./portable.html', location.href).href);
  };
- const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;
- if(check)check.then(start);else start();
+ const check = window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;
+ if (check) check.then(start); else start();
 })();
 </script></body></html>
