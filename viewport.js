@@ -226,7 +226,8 @@ class Viewport{
  draw(){let started=performance.now(),g=this.gl,c=this.canvas,dpr=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(c.clientWidth*dpr)),h=Math.max(1,Math.round(c.clientHeight*dpr));
   if(c.width!==w||c.height!==h){c.width=w;c.height=h}g.viewport(0,0,w,h);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.useProgram(this.program);
   let {eye,right,up,forward}=this.camera();for(let [n,v] of Object.entries({eye,rightV:right,upV:up,forwardV:forward}))g.uniform3fv(this.uni[n],v);g.uniform1f(this.uni.aspect,w/h);
-  let near=Math.max(.001,this.distance/10000),far=this.distance*10+1000;
+  let near=this.appearance==='workshop'?Math.max(.25,this.distance*.03):Math.max(.001,this.distance/10000);
+  let far=this.appearance==='workshop'?Math.max(60,this.distance*5+30):this.distance*10+1000;
   g.uniform2f(this.uni.clip,(far+near)/(far-near),-2*far*near/(far-near));
   g.uniform2f(this.uni.orthoClip,2/(far-near),-(far+near)/(far-near));
   g.uniform1f(this.uni.ortho,this.orthographic?1:0);g.uniform1f(this.uni.distanceV,this.distance);g.uniform1f(this.uni.workshop,this.appearance==='workshop'?1:0);

@@ -148,22 +148,22 @@ const sb=makeBuilder(mesh,faceStation);
 /* ========== STATIC WORKSHOP FLOOR & ARCHITECTURE ========== */
 sb.addBox(-6.9,-5.2,-.24,13.8,10.8,.24,C.floor,null);
 // Subtle concrete tile joints
-for(const x of [-4.5,-2.25,0,2.25,4.5])sb.addBox(x,-4.9,.002,.02,10.2,.005,C.line,null);
-for(const y of [-3.2,-1.0,1.2,3.4])sb.addBox(-6.6,y,.002,13.2,.02,.005,C.line,null);
+for(const x of [-4.5,-2.25,0,2.25,4.5])sb.addBox(x,-4.9,.004,.022,10.2,.006,C.line,null);
+for(const y of [-3.2,-1.0,1.2,3.4])sb.addBox(-6.6,y,.004,13.2,.022,.006,C.line,null);
 // Central safety walkway lane running horizontally and vertically between stations
-sb.addBox(-6.1,-.35,.005,12.2,.95,.008,C.walkway,null);
-sb.addBox(-.55,-4.4,.005,1.15,9.0,.008,C.walkway,null);
-for(const y of [-.35,.58])sb.addBox(-6.1,y,.014,12.2,.028,.006,C.amber,null);
-for(let x=-5.6;x<=5.6;x+=.9)sb.addBox(x,.10,.014,.42,.04,.006,C.white,null);
-// Anti-fatigue rubber mats in front of each station
-for(const [x,y,w,d] of [[-4.85,-.95,1.6,.75],[-.95,-3.25,1.9,.65],[2.45,-.80,1.6,.68],[2.45,3.30,1.9,.68],[-1.25,2.60,2.6,.70]]){
- sb.addChamferBox(x,y,.006,w,d,.018,.02,C.mat,null);
-}
+sb.addBox(-6.1,-.35,.012,12.2,.95,.010,C.walkway,null);
+sb.addBox(-.55,-4.4,.012,1.15,9.0,.010,C.walkway,null);
+for(const y of [-.35,.58])sb.addBox(-6.1,y,.024,12.2,.030,.008,C.amber,null);
+for(let x=-5.6;x<=5.6;x+=.9)sb.addBox(x,.10,.024,.42,.042,.008,C.white,null);
 // Painted work-zone borders
 for(const [x,y,w,d] of [[-5.45,-2.85,2.45,2.0],[1.95,-2.75,2.75,2.05],[1.95,1.30,2.85,2.15],[-1.85,1.05,3.85,1.65],[-1.95,-4.65,3.95,1.45]]){
- sb.addBox(x,y,.006,w,.026,.006,C.orange,null);sb.addBox(x,y+d-.026,.006,w,.026,.006,C.orange,null);
- sb.addBox(x,y,.006,.026,d,.006,C.orange,null);sb.addBox(x+w-.026,y,.006,.026,d,.006,C.orange,null);
- sb.addShadowQuad(x+.06,y+.06,w-.12,d-.12,.004,.45);
+ sb.addBox(x,y,.014,w,.028,.010,C.orange,null);sb.addBox(x,y+d-.028,.014,w,.028,.010,C.orange,null);
+ sb.addBox(x,y,.014,.028,d,.010,C.orange,null);sb.addBox(x+w-.028,y,.014,.028,d,.010,C.orange,null);
+ sb.addShadowQuad(x+.06,y+.06,w-.12,d-.12,.005,.45);
+}
+// Anti-fatigue rubber mats in front of each station
+for(const [x,y,w,d] of [[-4.85,-.95,1.6,.75],[-.95,-3.25,1.9,.65],[2.45,-.80,1.6,.68],[2.45,3.30,1.9,.68],[-1.25,2.60,2.6,.70]]){
+ sb.addChamferBox(x,y,.026,w,d,.020,.02,C.mat,null);
 }
 
 // Back & side walls
@@ -486,13 +486,13 @@ shell.innerHTML=`
    <button type="button" id="shopInteractBtn"><kbd>E</kbd><span id="shopInteractText">Interact</span></button>
   </div>
   <div class="shop-touch-pad" id="shopTouchPad" aria-label="Character movement controls">
-   <button type="button" data-dir="up" aria-label="Move forward">▲</button>
+   <button type="button" data-dir="up" aria-label="Move forward"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 3l6 8H2z"/></svg></button>
    <div class="shop-touch-mid">
-    <button type="button" data-dir="left" aria-label="Move left">◀</button>
-    <button type="button" data-dir="jump" class="shop-touch-jump" aria-label="Jump">⤒</button>
-    <button type="button" data-dir="right" aria-label="Move right">▶</button>
+    <button type="button" data-dir="left" aria-label="Move left"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 8l8-6v12z"/></svg></button>
+    <button type="button" data-dir="jump" class="shop-touch-jump" aria-label="Jump"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12V4m0 0L4.5 7.5M8 4l3.5 3.5M3 2.5h10"/></svg></button>
+    <button type="button" data-dir="right" aria-label="Move right"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13 8L5 2v12z"/></svg></button>
    </div>
-   <button type="button" data-dir="down" aria-label="Move backward">▼</button>
+   <button type="button" data-dir="down" aria-label="Move backward"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 13l-6-8h12z"/></svg></button>
   </div>
   <div class="shop-scene-tip" id="shopSceneTip">WASD move · Shift sprint · Space jump · E interact · Tap floor or machine</div>
  </div>
@@ -1534,8 +1534,17 @@ window.addEventListener('keydown',onKeyDown);
 window.addEventListener('keyup',onKeyUp);
 window.addEventListener('blur',()=>{keys.clear();touchInput.x=0;touchInput.y=0;});
 
+// Prevent accidental text selection / Glasp highlight popups on long-press
+shell.addEventListener('selectstart',e=>{
+ const tag=e.target?.tagName;
+ if(tag==='INPUT'||tag==='TEXTAREA'||tag==='PRE'||tag==='CODE')return;
+ e.preventDefault();
+});
+shell.querySelector('#shopTouchPad')?.addEventListener('contextmenu',e=>e.preventDefault());
+
 // Touch / mobile D-pad
 for(const btn of shell.querySelectorAll('#shopTouchPad button')){
+ btn.addEventListener('contextmenu',e=>e.preventDefault());
  const dir=btn.dataset.dir;
  if(dir==='jump'){
   btn.addEventListener('pointerdown',e=>{e.preventDefault();if(player.z<=.01){player.vz=5.4;spawnBurst(player.x,player.y,.05,6,C.steelLight,.8,.8,.045,.35);}});
