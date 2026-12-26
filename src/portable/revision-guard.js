@@ -25,22 +25,30 @@ function rememberedCommit(){
 }
 function pinnedUrl(sha,name=entryName()){return 'https://rawcdn.githack.com/'+repository+'/'+sha+'/'+name;}
 function mutableUrl(name=entryName()){return 'https://raw.githack.com/'+repository+'/refs/heads/main/'+name;}
-function servedByGitHubCache(){return location.hostname==='htmlpreview.github.io'||location.hostname.endsWith('githack.com');}
+function hosted(){return location.hostname==='htmlpreview.github.io'||location.hostname.endsWith('githack.com');}
+function navigate(sha,name){
+ window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__=true;
+ location.replace(pinnedUrl(sha,name));
+}
 function paint(state,known){
  window.__FRONTIER_WORKSHOP_RELEASE_STATE__=state;
- const badge=document.getElementById('appVersion')||document.getElementById('workshopVersion');
- if(!badge)return;
- const sha=state.sha||known;
- const suffix=sha?' · '+sha.slice(0,7):'';
- badge.href=sha?pinnedUrl(sha):mutableUrl();
- badge.textContent=state.error?version+(sha?' · offline'+suffix:' · update check unavailable'):version+suffix;
- badge.title=state.error
-  ?'Frontier Engineers Workshop '+version+' · latest commit check unavailable'+(sha?' · using known build '+sha:'')
-  :'Frontier Engineers Workshop '+version+' · latest main '+state.sha+' · open this immutable build';
- badge.setAttribute('aria-label',badge.title);
- badge.dataset.state=state.error?'offline':'current';
+ const render=()=>{
+  const currentState=window.__FRONTIER_WORKSHOP_RELEASE_STATE__||state;
+  const badge=document.getElementById('appVersion')||document.getElementById('workshopVersion');
+  if(!badge)return;
+  const sha=currentState.sha||known,suffix=sha?' · '+sha.slice(0,7):'';
+  badge.href=sha?pinnedUrl(sha):mutableUrl();
+  badge.textContent=currentState.error?version+(sha?' · offline'+suffix:' · update check unavailable'):version+suffix;
+  badge.title=currentState.error
+   ?'Frontier Engineers Workshop '+version+' · latest commit check unavailable'+(sha?' · using known build '+sha:'')
+   :'Frontier Engineers Workshop '+version+' · latest main '+currentState.sha+' · open this immutable build';
+  badge.setAttribute('aria-label',badge.title);
+  badge.dataset.state=currentState.error?'offline':'current';
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',render,{once:true});
+ else render();
 }
-const current=currentCommit(),known=rememberedCommit()||current,entry=entryName(),hosted=servedByGitHubCache();
+const current=currentCommit(),known=rememberedCommit()||current,entry=entryName();
 let settled=false;
 const controller=new AbortController();
 const deadline=setTimeout(()=>controller.abort(),6000);
@@ -54,17 +62,15 @@ const check=fetch('https://api.github.com/repos/'+repository+'/commits/main',{
 }).then(({sha})=>{
  if(!shaPattern.test(sha||''))throw Error('GitHub returned an invalid commit SHA');
  try{localStorage.setItem(storageKey,sha);}catch{}
- const state={sha};
- paint(state,sha);
- if(hosted&&current!==sha)location.replace(pinnedUrl(sha,entry));
- return state;
+ paint({sha},sha);
+ if(hosted()&&current!==sha)navigate(sha,entry);
+ return {sha};
 }).catch(error=>{
  const state={sha:known,error};
  paint(state,known);
- if(hosted&&known&&current!==known)location.replace(pinnedUrl(known,entry));
+ if(hosted()&&known&&current!==known)navigate(known,entry);
  return state;
 }).finally(()=>{settled=true;clearTimeout(deadline);});
 window.__FRONTIER_WORKSHOP_RELEASE_CHECK__=check;
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>paint({sha:known,error:new Error('Checking latest commit')},known),{once:true});
-setTimeout(()=>{if(!settled)paint({sha:known,error:new Error('GitHub check timed out')},known);},6500);
+setTimeout(()=>{if(!settled)paint({sha:known,error:Error('GitHub check timed out')},known);},6500);
 })();
