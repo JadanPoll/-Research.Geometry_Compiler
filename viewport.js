@@ -16,7 +16,7 @@ class Viewport{
    void main(){vec3 v=pos-eye;float z=dot(v,forwardV);float f=2.1;
     if(ortho>0.5)gl_Position=vec4(dot(v,rightV)*f/aspect/distanceV,dot(v,upV)*f/distanceV,orthoClip.x*z+orthoClip.y,1.0);
     else gl_Position=vec4(dot(v,rightV)*f/aspect,dot(v,upV)*f,clip.x*z+clip.y,z);
-    vWorldPos=pos;vHasNormal=length(nor)<0.1?0.0:1.0;vNormal=normalize(nor);vColor=col;
+    vWorldPos=pos;vHasNormal=length(nor)<0.1?0.0:1.0;vNormal=vHasNormal>0.5?normalize(nor):vec3(0.0,0.0,1.0);vColor=col;
     gl_Position.xy+=outlineOffset*gl_Position.w;
    }`));
   g.attachShader(p,shader(g.FRAGMENT_SHADER,`precision mediump float;
