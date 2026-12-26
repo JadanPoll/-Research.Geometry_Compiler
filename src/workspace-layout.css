@@ -264,4 +264,3 @@ body.geometry-app > main {display:none!important}
 .shop-world-screen-foot{margin-top:auto;padding:3px;background:#223036;color:#eeb66f;font-size:7px;line-height:1.25}
 
 #shopFloorExperience {inset:36px 0 0}
-@media (max-width:680px){#workspaceDock{height:38px}#geometryShell{top:38px}#shopFloorExperience{top:38px}}
