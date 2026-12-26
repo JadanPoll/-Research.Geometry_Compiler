@@ -7,8 +7,86 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
 
 .example-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:8px 0}.example-card{display:flex;flex-direction:column;gap:4px;text-align:left;align-items:flex-start;border:1px solid #b9c7d2;border-radius:8px;padding:10px;min-height:96px}.example-card:hover{border-color:#174f77}.example-card span{font-size:13px;color:#465c70}#commandResults{max-height:280px;overflow:auto}input{font:inherit;border:1px solid #b9c7d2;border-radius:8px;padding:9px;min-height:42px;max-width:100%}details details{padding:8px} [hidden]{display:none!important}
 </style>
+<script>
+(function(){
+'use strict';
+const repository='JadanPoll/Frontier.Engineers_Workshop';
+const version='v0.10.1';
+const storageKey='frontier-engineers-workshop.latest-commit';
+const shaPattern=/^[a-f0-9]{40}$/i;
+function sourcePath(){
+ if(location.hostname==='htmlpreview.github.io'){
+  try{return new URL(decodeURIComponent(location.search.slice(1))).pathname;}catch{}
+ }
+ return location.pathname;
+}
+function pathParts(){return sourcePath().split('/').filter(Boolean);}
+function entryName(){
+ const name=pathParts().at(-1);
+ return ['index.html','engines.html','portable.html'].includes(name)?name:'portable.html';
+}
+function currentCommit(){
+ const parts=pathParts(),index=parts.findIndex((part,i)=>part==='JadanPoll'&&parts[i+1]==='Frontier.Engineers_Workshop');
+ const candidate=index>=0?parts[index+2]:null;
+ return shaPattern.test(candidate||'')?candidate:null;
+}
+function rememberedCommit(){
+ try{const value=localStorage.getItem(storageKey);return shaPattern.test(value||'')?value:null;}catch{return null;}
+}
+function pinnedUrl(sha,name=entryName()){return 'https://rawcdn.githack.com/'+repository+'/'+sha+'/'+name;}
+function mutableUrl(name=entryName()){return 'https://raw.githack.com/'+repository+'/refs/heads/main/'+name;}
+function hosted(){return location.hostname==='htmlpreview.github.io'||location.hostname.endsWith('githack.com');}
+function navigate(sha,name){
+ window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__=true;
+ location.replace(pinnedUrl(sha,name));
+}
+function paint(state,known){
+ window.__FRONTIER_WORKSHOP_RELEASE_STATE__=state;
+ const render=()=>{
+  const currentState=window.__FRONTIER_WORKSHOP_RELEASE_STATE__||state;
+  const badge=document.getElementById('appVersion')||document.getElementById('workshopVersion');
+  if(!badge)return;
+  const sha=currentState.sha||known,suffix=sha?' · '+sha.slice(0,7):'';
+  badge.href=sha?pinnedUrl(sha):mutableUrl();
+  badge.textContent=currentState.error?version+(sha?' · offline'+suffix:' · update check unavailable'):version+suffix;
+  badge.title=currentState.error
+   ?'Frontier Engineers Workshop '+version+' · latest commit check unavailable'+(sha?' · using known build '+sha:'')
+   :'Frontier Engineers Workshop '+version+' · latest main '+currentState.sha+' · open this immutable build';
+  badge.setAttribute('aria-label',badge.title);
+  badge.dataset.state=currentState.error?'offline':'current';
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',render,{once:true});
+ else render();
+}
+const current=currentCommit(),known=rememberedCommit()||current,entry=entryName();
+let settled=false;
+const controller=new AbortController();
+const deadline=setTimeout(()=>controller.abort(),6000);
+const check=fetch('https://api.github.com/repos/'+repository+'/commits/main',{
+ cache:'no-store',
+ signal:controller.signal,
+ headers:{Accept:'application/vnd.github+json'}
+}).then(response=>{
+ if(!response.ok)throw Error('GitHub API '+response.status);
+ return response.json();
+}).then(({sha})=>{
+ if(!shaPattern.test(sha||''))throw Error('GitHub returned an invalid commit SHA');
+ try{localStorage.setItem(storageKey,sha);}catch{}
+ paint({sha},sha);
+ if(hosted()&&current!==sha)navigate(sha,entry);
+ return {sha};
+}).catch(error=>{
+ const state={sha:known,error};
+ paint(state,known);
+ if(hosted()&&known&&current!==known)navigate(known,entry);
+ return state;
+}).finally(()=>{settled=true;clearTimeout(deadline);});
+window.__FRONTIER_WORKSHOP_RELEASE_CHECK__=check;
+setTimeout(()=>{if(!settled)paint({sha:known,error:Error('GitHub check timed out')},known);},6500);
+})();
+</script>
 </head><body><main>
-<header><strong>CAD &amp; PCB engines</strong><button id="portableOpen">Open file</button><input id="portableFile" type="file" accept=".stl,.step,.stp,.json" hidden><a href="#repository" onclick="document.getElementById('repoPanel').open=true">GitHub files</a><button type="button" id="appVersion" class="app-version" aria-label="Geometry Compiler version">v0.9.0</button></header>
+<header><strong>CAD &amp; PCB engines</strong><button id="portableOpen">Open file</button><input id="portableFile" type="file" accept=".stl,.step,.stp,.json" hidden><a href="#repository" onclick="document.getElementById('repoPanel').open=true">GitHub files</a><a id="appVersion" class="app-version" href="#" aria-live="polite">v0.10.1 · checking</a></header>
 <details id="repoPanel"><summary id="repository">GitHub repository</summary>
 <form id="repoForm" class="row"><input id="repoUrl" type="text" placeholder="github.com/owner/repo or file URL" aria-label="GitHub repository URL" style="flex:1;min-width:150px;padding:9px"><button class="primary">Browse</button></form>
 <small>Public repositories. Paste a repository, folder or file URL. Add ?ref=branch to specify a branch or commit.</small>
@@ -61,7 +139,8 @@ details{background:white;border:1px solid #d3dce4;border-radius:10px;margin:10px
 <div class="stage" id="pcbStage" hidden><img id="svg" alt="PCB preview"></div>
 <p id="status" role="status">Choose an example and generate it.</p><pre id="issues" hidden></pre></section>
 <small>Dimensions use millimetres. Edit the JSON to change the design. CAD runs with OpenCascade and PCB generation uses tscircuit in separate workers.</small>
-</main><script>
+</main><script>(function(){const start=()=>{
+
 (function(){
 'use strict';
 if(window.GeometryDiagnostics)return;
@@ -160,7 +239,9 @@ document.addEventListener('click',event=>{
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!overlay.hidden)close();});
 window.GeometryDiagnostics={open,close,report,get recentErrors(){return errors.slice();}};
 })();
-</script><script>
+
+};const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script><script>(function(){const start=()=>{
+
 (() => {
   // <define:__RUNTIME_MANIFEST__>
   var define_RUNTIME_MANIFEST_default = { version: 1, assets: { "manifold-BE4c7gO-.wasm": { hash: "73e3b419ad31294f6b1cc478173944e50efc4a34bfdeeff0107bdfc12975f11c", size: 541470, mime: "application/wasm", parts: ["73e3b419ad31294f6b1c.000.gzpart"] }, "replicad_single-g5eiaENB.wasm": { hash: "a9335919fa64bfeaee3e241d3139ad134022682429c6688e20d8ca12093d33d9", size: 22942327, mime: "application/wasm", parts: ["a9335919fa64bfeaee3e.000.gzpart", "a9335919fa64bfeaee3e.001.gzpart", "a9335919fa64bfeaee3e.002.gzpart", "a9335919fa64bfeaee3e.003.gzpart", "a9335919fa64bfeaee3e.004.gzpart", "a9335919fa64bfeaee3e.005.gzpart", "a9335919fa64bfeaee3e.006.gzpart", "a9335919fa64bfeaee3e.007.gzpart", "a9335919fa64bfeaee3e.008.gzpart", "a9335919fa64bfeaee3e.009.gzpart"] }, "cad.js": { hash: "2218b2daa328bd9b947d7199e7b49f101dc6e0c8dba3c877b388a61798ac678a", size: 590136, mime: "text/javascript", parts: ["2218b2daa328bd9b947d.000.gzpart"] }, "pcb.js": { hash: "6bfce8bd91a4eb689c32bf5f016b0e3c8dbfb59fcea4318304ae69a1e04b5e02", size: 20934671, mime: "text/javascript", parts: ["6bfce8bd91a4eb689c32.000.gzpart", "6bfce8bd91a4eb689c32.001.gzpart", "6bfce8bd91a4eb689c32.002.gzpart", "6bfce8bd91a4eb689c32.003.gzpart", "6bfce8bd91a4eb689c32.004.gzpart", "6bfce8bd91a4eb689c32.005.gzpart", "6bfce8bd91a4eb689c32.006.gzpart"] } }, engines: { cad: "cad.js", pcb: "pcb.js" } };
@@ -2289,7 +2370,9 @@ installWorkspaceBridge({
   });
 })();
 
-</script><script>
+
+};const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script><script>(function(){const start=()=>{
+
 // Blender and Fusion workspaces share one document and one command interface.
 (function(){
 'use strict';
@@ -2912,8 +2995,10 @@ function start(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
 
-</script>
-<script>
+
+};const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script>
+<script>(function(){const start=()=>{
+
 // Mesh operations used by the interactive editor. Coordinates are millimetres.
 (function(root){
 'use strict';
@@ -3062,8 +3147,10 @@ function bevel(m,edge,distance){
 root.GeometryMeshOps={copy,weld,dissolve,edges,normal,mean,transform,extrude,inset,bevel,add,sub,mul,dot,unit,cross};
 })(globalThis);
 
-</script>
-<script>
+
+};const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script>
+<script>(function(){const start=()=>{
+
 // Interactive CAD sketches, extrusion previews and mesh editing.
 (function(){
 'use strict';
@@ -3480,8 +3567,10 @@ function start(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 
-</script>
-<script>
+
+};const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script>
+<script>(function(){const start=()=>{
+
 // KiCad-style schematic and board workspaces for the shared PCB document.
 (function(){
 'use strict';
@@ -3611,7 +3700,8 @@ function start(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 
-</script>
+
+};const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script>
 
 
 <style>
@@ -3878,7 +3968,8 @@ body.geometry-app > main {display:none!important}
 .shop-world-screen-foot{margin-top:auto;padding:3px;background:#223036;color:#eeb66f;font-size:7px;line-height:1.25}
 
 </style>
-<script>
+<script>(function(){const start=()=>{
+
 (function(){
 'use strict';
 if(window.GeometryShopFloor)return;
@@ -4597,8 +4688,10 @@ window.GeometryShopFloor={open,close,stations,getState:()=>({available:true,open
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{const b=$('openMachine');if(b)b.onclick=open;},{once:true});
 else{const b=$('openMachine');if(b)b.onclick=open;}
 })();
-</script>
-<script>
+
+};const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script>
+<script>(function(){const start=()=>{
+
 (function(){
 'use strict';
 const ENGINE_URL='https://esm.sh/eecircuit-engine@1.9.0?bundle';
@@ -4659,8 +4752,10 @@ function stop(){
 }
 window.FrontierSpiceEngine=Object.freeze({createNetlist,run,stop,engine:'ngspice-wasm · eecircuit-engine 1.9.0'});
 })();
-</script>
-<script>
+
+};const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script>
+<script>(function(){const start=()=>{
+
 (function(){
 'use strict';
 if(window.FrontierLTspice)return;
@@ -4817,8 +4912,10 @@ if(workspace&&!document.getElementById('openLtspice')){
 selectPart(selected);syncModel();
 window.FrontierLTspice=Object.freeze({open,close});
 })();
-</script>
-<script>
+
+};const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script>
+<script>(function(){const start=()=>{
+
 (function(){
 'use strict';
 function fail(message){throw Error(message);}
@@ -4864,8 +4961,10 @@ function makeMesh(input,{fail,number,parseGmsh,blockMesh}){
 }
 window.FrontierFEAMesh=Object.freeze({prepare:input=>makeMesh(input,{fail,number,parseGmsh,blockMesh}),workerFunctions:[fail,number,blockMesh,parseGmsh,makeMesh]});
 })();
-</script>
-<script>
+
+};const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script>
+<script>(function(){const start=()=>{
+
 (function(){
 'use strict';
 function inverse3(a,fail){
@@ -4885,8 +4984,10 @@ function elementMatrix(points,young,poisson,inverse3,fail){
 }
 window.FrontierFEATet4=Object.freeze({element:elementMatrix,workerFunctions:[inverse3,elementMatrix]});
 })();
-</script>
-<script>
+
+};const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script>
+<script>(function(){const start=()=>{
+
 (function(){
 'use strict';
 function assembleStiffness(mesh,young,poisson,dependencies){
@@ -4989,8 +5090,10 @@ window.FrontierFEALinearStatic=Object.freeze({
  workerFunctions:[assembleStiffness,distributeLoad,applyFixedSupports,multiply,solveConjugateGradient,calculateStress,supportReactions,solveStudy]
 });
 })();
-</script>
-<script>
+
+};const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script>
+<script>(function(){const start=()=>{
+
 (function(){
 'use strict';
 let worker=null,sequence=0;
@@ -5043,8 +5146,10 @@ window.FrontierFEAEngine=Object.freeze({
  model:'N, mm, MPa'
 });
 })();
-</script>
-<script>
+
+};const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script>
+<script>(function(){const start=()=>{
+
 (function(){
 'use strict';
 function create(canvas,legend){
@@ -5062,8 +5167,10 @@ function create(canvas,legend){
 }
 window.FrontierMechanicalScene=Object.freeze({create});
 })();
-</script>
-<script>
+
+};const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script>
+<script>(function(){const start=()=>{
+
 (function(){
 'use strict';
 function create(){
@@ -5118,5 +5225,6 @@ const workspace=document.querySelector('#geometryShell .workspace-switch');
 if(workspace&&!document.getElementById('openMechanical')){const b=document.createElement('button');b.id='openMechanical';b.type='button';b.textContent='ANSYS';b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>{open();b.setAttribute('aria-pressed','true');});const shop=document.getElementById('openMachine');workspace.insertBefore(b,shop||null);}
 window.FrontierMechanical=Object.freeze({open,close});
 })();
-</script>
+
+};const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script>
 </body></html>
