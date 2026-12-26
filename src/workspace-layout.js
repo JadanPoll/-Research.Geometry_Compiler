@@ -58,7 +58,7 @@ function start(){
  dock.innerHTML='<button type="button" data-layout="blender">Blender</button><button type="button" data-layout="fusion">Fusion</button><button type="button" data-layout="kicad">KiCad</button><button type="button" id="openLtspice" data-workspace="ltspice">LTspice</button><button type="button" id="openMechanical" data-workspace="ansys">ANSYS</button><button type="button" id="openMachine" data-workspace="shop">Shop floor</button><button type="button" data-open-diagnostics>Diagnostics</button>';
  document.body.prepend(dock);
  let activeWorkspace='cad';
- function setWorkspace(name){activeWorkspace=name;for(const b of dock.querySelectorAll('button')){const selected=b.dataset.layout?name==='cad'&&b.dataset.layout===layout:b.dataset.workspace===name;b.setAttribute('aria-pressed',String(!!selected));}}
+ function setWorkspace(name){activeWorkspace=name;for(const b of dock.querySelectorAll('[data-layout],[data-workspace]')){const selected=b.dataset.layout?name==='cad'&&b.dataset.layout===layout:b.dataset.workspace===name;b.setAttribute('aria-pressed',String(!!selected));}}
  window.FrontierWorkspaceTabs=Object.freeze({set:setWorkspace,get:()=>activeWorkspace});
  $('canvasArea').prepend($('pcbStage'));$('canvasArea').prepend($('cadStage'));
  shell.querySelector('.statusbar').append($('status'));
@@ -85,7 +85,7 @@ function start(){
   $('drawerTitle').textContent={examples:'Examples',files:'GitHub repository',document:'Design document',settings:'Preferences',machine:'Shop floor'}[name]||'Workspace';
   drawer.hidden=false;closeMenu();
  }
- const versionButton=$('appVersion'),versionHome=shell.querySelector('.workspace-switch');
+ const versionButton=$('appVersion'),versionHome=dock;
  const UPDATE_REPO='JadanPoll/Frontier.Engineers_Workshop';
  const buildCommit=(location.pathname.match(/\/([a-f0-9]{40})\/portable\.html$/i)||[])[1]||'';
  const pinnedPage=sha=>'https://raw.githack.com/'+UPDATE_REPO+'/'+sha+'/portable.html';
