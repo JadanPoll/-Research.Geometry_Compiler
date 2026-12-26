@@ -383,18 +383,38 @@ class Viewport{
   const p=this.program=g.createProgram();
   g.attachShader(p,shader(g.VERTEX_SHADER,`
    attribute vec3 pos; attribute vec3 nor; attribute vec3 col;
-   uniform vec3 eye; uniform vec3 rightV; uniform vec3 upV; uniform vec3 forwardV; uniform float aspect; uniform vec2 clip; uniform vec2 orthoClip; uniform float ortho; uniform float distanceV; uniform vec2 outlineOffset; uniform float outline;
-   varying vec3 color;
+   uniform vec3 eye; uniform vec3 rightV; uniform vec3 upV; uniform vec3 forwardV; uniform float aspect; uniform vec2 clip; uniform vec2 orthoClip; uniform float ortho; uniform float distanceV; uniform vec2 outlineOffset;
+   varying vec3 vWorldPos; varying vec3 vNormal; varying vec3 vColor; varying float vHasNormal;
    void main(){vec3 v=pos-eye;float z=dot(v,forwardV);float f=2.1;
     if(ortho>0.5)gl_Position=vec4(dot(v,rightV)*f/aspect/distanceV,dot(v,upV)*f/distanceV,orthoClip.x*z+orthoClip.y,1.0);
     else gl_Position=vec4(dot(v,rightV)*f/aspect,dot(v,upV)*f,clip.x*z+clip.y,z);
-    float l=length(nor)<0.1?1.0:0.38+0.62*abs(dot(normalize(nor),normalize(vec3(0.4,-0.6,1.0))));
+    vWorldPos=pos;vHasNormal=length(nor)<0.1?0.0:1.0;vNormal=vHasNormal>0.5?normalize(nor):vec3(0.0,0.0,1.0);vColor=col;
     gl_Position.xy+=outlineOffset*gl_Position.w;
-    color=outline>0.5?vec3(1.0,0.46,0.08):col*l;
    }`));
-  g.attachShader(p,shader(g.FRAGMENT_SHADER,`precision mediump float;varying vec3 color;void main(){gl_FragColor=vec4(color,1.0);}`));
+  g.attachShader(p,shader(g.FRAGMENT_SHADER,`precision mediump float;
+   uniform vec3 eye;uniform float outline;uniform float workshop;
+   varying vec3 vWorldPos;varying vec3 vNormal;varying vec3 vColor;varying float vHasNormal;
+   vec3 toneMap(vec3 x){return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0);}
+   void main(){
+    if(outline>0.5){gl_FragColor=vec4(1.0,0.46,0.08,1.0);return;}
+    vec3 base=max(vColor,vec3(0.0));
+    if(workshop<0.5||vHasNormal<0.5){float l=vHasNormal<0.5?1.0:0.38+0.62*abs(dot(normalize(vNormal),normalize(vec3(0.4,-0.6,1.0))));gl_FragColor=vec4(base*l,1.0);return;}
+    vec3 nor=normalize(vNormal),eyeDir=normalize(eye-vWorldPos);
+    vec3 key=normalize(vec3(0.45,-0.55,0.85)),back=normalize(vec3(-0.6,0.6,0.4));
+    float hemi=clamp(nor.z*0.5+0.5,0.0,1.0);
+    vec3 ambient=mix(vec3(0.24,0.22,0.20),vec3(0.78,0.84,0.90),hemi);
+    float diffuse=clamp((dot(nor,key)+0.22)/1.22,0.0,1.0);
+    float spec=pow(max(dot(nor,normalize(key+eyeDir)),0.0),48.0);
+    float rim=pow(1.0-max(dot(nor,eyeDir),0.0),2.2)*max(dot(nor,back),0.0);
+    float variation=(sin(vWorldPos.x*1.37+sin(vWorldPos.y*1.73))*sin(vWorldPos.y*1.09))*0.022;
+    float contact=1.0-0.22*(1.0-smoothstep(0.015,0.20,vWorldPos.z));
+    vec3 lit=base*(ambient*0.72+vec3(1.10,1.00,0.88)*diffuse*0.82);
+    lit+=vec3(0.72,0.82,0.94)*spec*0.22+vec3(0.20,0.34,0.48)*rim*0.16;
+    lit*=contact*(1.0+variation);
+    gl_FragColor=vec4(pow(toneMap(lit),vec3(1.0/2.2)),1.0);
+   }`));
   g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));g.useProgram(p);
-  this.attrs=['pos','nor','col'].map(n=>g.getAttribLocation(p,n));this.uni=Object.fromEntries(['eye','rightV','upV','forwardV','aspect','clip','orthoClip','ortho','distanceV','outlineOffset','outline'].map(n=>[n,g.getUniformLocation(p,n)]));
+  this.attrs=['pos','nor','col'].map(n=>g.getAttribLocation(p,n));this.uni=Object.fromEntries(['eye','rightV','upV','forwardV','aspect','clip','orthoClip','ortho','distanceV','outlineOffset','outline','workshop'].map(n=>[n,g.getUniformLocation(p,n)]));
   this.buffers=[g.createBuffer(),g.createBuffer(),g.createBuffer(),g.createBuffer()];
   this.setAppearance('fusion');g.enable(g.DEPTH_TEST);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.status('Graphics context lost. Reload to restore.')});
@@ -478,9 +498,9 @@ class Viewport{
   new ResizeObserver(()=>this.drawSoon()).observe(canvas);this.drawSoon();
  }
  setAppearance(name){
-  this.appearance=name==='blender'?'blender':'fusion';
-  const dark=this.appearance==='blender',g=this.gl;
-  g.clearColor(...(dark?[.19,.19,.19,1]:[.94,.96,.98,1]));
+  this.appearance=['blender','workshop'].includes(name)?name:'fusion';
+  const dark=this.appearance==='blender',workshop=this.appearance==='workshop',g=this.gl;
+  g.clearColor(...(workshop?[.082,.114,.133,1]:dark?[.19,.19,.19,1]:[.94,.96,.98,1]));
   const grid=[],vertex=(p,c)=>grid.push(...p,0,0,0,...c);
   for(let i=-40;i<=40;i++){
    const v=i*5,base=dark?(i%4===0?[.32,.32,.32]:[.26,.26,.26]):(i%4===0?[.72,.77,.81]:[.83,.87,.90]);
@@ -540,7 +560,7 @@ class Viewport{
   let eye=add(this.target,mul(dir,this.distance)),forward=mul(dir,-1),right=norm(cross(forward,[0,0,1])),up=cross(right,forward);return {eye,forward,right,up};}
  upload(i,arr){let g=this.gl,b=new Float32Array(arr);g.bindBuffer(g.ARRAY_BUFFER,this.buffers[i]);g.bufferData(g.ARRAY_BUFFER,b,g.STATIC_DRAW);this.buffers[i].count=b.length/9;}
  update(mesh,face){let started=performance.now();this.mesh=mesh;this.face=face;let fill=[],lines=[];this.tris=mesh?triangles(mesh):[];
-  if(mesh){for(const [a,b,c,fi] of this.tris){let f=mesh.faces[fi],n=normal(mesh,f),color=mesh.faceColors?.[fi]||(this.appearance==='blender'?[.58,.58,.58]:[.64,.72,.78]);for(let i of [a,b,c])fill.push(...mesh.vertices[i],...n,...color);}
+  if(mesh){for(const [a,b,c,fi] of this.tris){let f=mesh.faces[fi],n=normal(mesh,f),color=mesh.faceColors?.[fi]||(this.appearance==='blender'?[.58,.58,.58]:this.appearance==='workshop'?[.53,.59,.64]:[.64,.72,.78]);for(let i of [a,b,c])fill.push(...mesh.vertices[i],...n,...color);}
    for(const f of mesh.faces)for(let j=0;j<f.length;j++)for(let i of [f[j],f[(j+1)%f.length]])lines.push(...mesh.vertices[i],0,0,0,.12,.24,.32);
   }this.upload(0,fill);this.upload(1,lines);this.setFace(face);this.rebuildMs=performance.now()-started;
  }
@@ -574,7 +594,7 @@ class Viewport{
   let near=Math.max(.001,this.distance/10000),far=this.distance*10+1000;
   g.uniform2f(this.uni.clip,(far+near)/(far-near),-2*far*near/(far-near));
   g.uniform2f(this.uni.orthoClip,2/(far-near),-(far+near)/(far-near));
-  g.uniform1f(this.uni.ortho,this.orthographic?1:0);g.uniform1f(this.uni.distanceV,this.distance);
+  g.uniform1f(this.uni.ortho,this.orthographic?1:0);g.uniform1f(this.uni.distanceV,this.distance);g.uniform1f(this.uni.workshop,this.appearance==='workshop'?1:0);
   const draw=(i,mode)=>{let b=this.buffers[i];if(!b.count)return;g.bindBuffer(g.ARRAY_BUFFER,b);this.attrs.forEach((a,j)=>{g.enableVertexAttribArray(a);g.vertexAttribPointer(a,3,g.FLOAT,false,36,j*12)});g.drawArrays(mode,0,b.count)};
   g.uniform2f(this.uni.outlineOffset,0,0);g.uniform1f(this.uni.outline,0);
   if(this.gridVisible)draw(2,g.LINES);
