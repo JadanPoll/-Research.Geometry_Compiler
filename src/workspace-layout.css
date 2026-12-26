@@ -1,7 +1,12 @@
 /* Application workspaces. The geometry canvas and engine remain shared. */
 body.geometry-app { margin:0!important; overflow:hidden; font:12px system-ui,-apple-system,sans-serif; }
 body.geometry-app > main {display:none!important}
-#geometryShell {position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;font:12px system-ui,-apple-system,sans-serif;--bg:#303030;--panel:#383838;--header:#262626;--line:#191919;--text:#ddd;--muted:#aaa;--accent:#4776a4;color:var(--text);background:var(--bg);z-index:5}
+#workspaceDock {position:fixed;inset:0 0 auto;z-index:100002;height:36px;display:flex;align-items:center;gap:4px;padding:2px 6px;overflow-x:auto;overscroll-behavior-x:contain;white-space:nowrap;background:#262626;border-bottom:1px solid #171717;color:#ddd;font:12px system-ui,-apple-system,sans-serif}
+#workspaceDock button {flex:none;min-height:27px;padding:4px 9px;border:1px solid #4a4a4a;border-radius:3px;background:transparent;color:inherit;font:inherit;white-space:nowrap;cursor:pointer}
+#workspaceDock button:hover {background:#ffffff18}
+#workspaceDock button[aria-pressed=true] {background:#4776a4;color:#fff}
+#workspaceDock button:focus-visible {outline:2px solid #5aa5e8;outline-offset:1px}
+#geometryShell {position:fixed;inset:36px 0 0;display:flex;flex-direction:column;overflow:hidden;font:12px system-ui,-apple-system,sans-serif;--bg:#303030;--panel:#383838;--header:#262626;--line:#191919;--text:#ddd;--muted:#aaa;--accent:#4776a4;color:var(--text);background:var(--bg);z-index:5}
 #geometryShell * {box-sizing:border-box}
 #geometryShell button,#geometryShell select,#geometryShell input {font:inherit;color:inherit;min-height:0;border-radius:3px;border:1px solid transparent;padding:4px 7px;background:transparent}
 #geometryShell button {cursor:pointer;white-space:nowrap}
@@ -12,9 +17,6 @@ body.geometry-app > main {display:none!important}
 #geometryShell .bar {display:flex;align-items:center;gap:3px;flex:none;min-width:0}
 #geometryShell .grow {flex:1;min-width:0}
 #geometryShell .muted {color:var(--muted)}
-#geometryShell .workspace-switch {display:flex;align-items:center;gap:3px}
-#geometryShell .workspace-switch button {border:1px solid var(--line);padding:4px 9px}
-#geometryShell .workspace-switch button[aria-pressed=true] {background:var(--accent);color:#fff}
 #geometryShell .appbar {padding:3px 8px;background:var(--header);min-height:29px}
 #geometryShell .menubar {position:relative;z-index:8}
 #geometryShell .menu {position:absolute;top:100%;left:0;min-width:165px;background:var(--panel);border:1px solid var(--line);box-shadow:0 5px 12px #0004;padding:4px;z-index:12}
@@ -259,3 +261,6 @@ body.geometry-app > main {display:none!important}
 .shop-world-screen-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9caeb1}
 .shop-world-screen-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e9f1f2;font-weight:600}
 .shop-world-screen-foot{margin-top:auto;padding:3px;background:#223036;color:#eeb66f;font-size:7px;line-height:1.25}
+
+#shopFloorExperience {inset:36px 0 0}
+@media (max-width:680px){#workspaceDock{height:38px}#geometryShell{top:38px}#shopFloorExperience{top:38px}}
