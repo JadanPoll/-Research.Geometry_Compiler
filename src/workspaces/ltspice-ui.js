@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const style=document.createElement('style');
 style.id='frontier-ltspice-style';
 style.textContent=[
-'#ltspiceWorkspace{position:fixed;inset:0;z-index:100000;background:#d9d9d9;color:#111;font:13px Arial,sans-serif;display:flex;flex-direction:column}',
+'#ltspiceWorkspace{position:fixed;inset:36px 0 0;z-index:100000;background:#d9d9d9;color:#111;font:13px Arial,sans-serif;display:flex;flex-direction:column}',
 '#ltspiceWorkspace[hidden]{display:none!important}',
 '#ltspiceWorkspace button,#ltspiceWorkspace select,#ltspiceWorkspace input{font:inherit;color:inherit}',
 '.lt-title{height:34px;display:flex;align-items:center;gap:9px;padding:0 10px;background:#f5f5f5;border-bottom:1px solid #aaa}',
@@ -125,13 +125,12 @@ async function run(){
 function close(){
  shell.hidden=true;
  const geometry=document.getElementById('geometryShell');if(geometry)geometry.hidden=false;
- const button=document.getElementById('openLtspice');if(button)button.setAttribute('aria-pressed','false');
+ window.FrontierWorkspaceTabs?.set('cad');
 }
 function open(){
- window.GeometryShopFloor?.close();
+ window.GeometryShopFloor?.close();window.FrontierMechanical?.close();
  const geometry=document.getElementById('geometryShell');if(geometry)geometry.hidden=true;
- shell.hidden=false;
- const button=document.getElementById('openLtspice');if(button)button.setAttribute('aria-pressed','true');
+ shell.hidden=false;window.FrontierWorkspaceTabs?.set('ltspice');
  syncModel();requestAnimationFrame(drawPlot);
 }
 shell.querySelectorAll('[data-part]').forEach(el=>el.addEventListener('click',()=>selectPart(el.dataset.part)));
@@ -146,11 +145,9 @@ $in('ltShowNet').addEventListener('click',()=>showTab(activeTab==='netlist'?'wav
 $in('ltTools').addEventListener('click',()=>{$in('ltStatus').textContent='Select V1, R1, or C1 to inspect its properties.';});
 window.addEventListener('resize',drawPlot);
 window.addEventListener('keydown',event=>{if(!shell.hidden&&event.key==='Escape')close();});
-const workspace=document.querySelector('#geometryShell .workspace-switch');
-if(workspace&&!document.getElementById('openLtspice')){
- const button=document.createElement('button');button.id='openLtspice';button.type='button';button.textContent='LTspice';button.setAttribute('aria-pressed','false');button.addEventListener('click',open);
- const shop=document.getElementById('openMachine');workspace.insertBefore(button,shop||null);
-}
+const workspace=document.querySelector('#workspaceDock');
+const button=document.getElementById('openLtspice');
+if(workspace&&button)button.addEventListener('click',open);
 selectPart(selected);syncModel();
 window.FrontierLTspice=Object.freeze({open,close});
 })();
