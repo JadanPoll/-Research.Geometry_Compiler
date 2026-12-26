@@ -2418,8 +2418,7 @@ function start(){
  const icon=n=>'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">'+(paths[n]||paths.file)+'</svg>';
  const shell=document.createElement('div');shell.id='geometryShell';shell.className='blender';
  shell.innerHTML=`
- <div class="appbar bar line"><span id="appMark"></span><div class="menubar bar" id="menus"></div><span class="grow"></span>
- <div class="workspace-switch"><button data-layout="blender">Blender</button><button data-layout="fusion">Fusion</button><button data-layout="kicad">KiCad</button><button id="openMachine">Shop floor</button><button type="button" data-open-diagnostics>Diagnostics</button></div></div>
+ <div class="appbar bar line"><span id="appMark"></span><div class="menubar bar" id="menus"></div><span class="grow"></span></div>
  <div class="workspace-tabs bar line" id="tabs"></div>
  <div class="workspace-body">
  <div class="viewport-area">
@@ -2436,6 +2435,12 @@ function start(){
  <div id="drawer" class="drawer" hidden><div class="bar"><strong class="grow" id="drawerTitle">Workspace</strong><button id="closeDrawer">Close</button></div><div id="drawerContent"></div></div>
  `;
  document.body.append(shell);document.body.classList.add('geometry-app');
+ const dock=document.createElement('nav');dock.id='workspaceDock';dock.className='workspace-switch';dock.setAttribute('aria-label','Engineering workspaces');
+ dock.innerHTML='<button type="button" data-layout="blender">Blender</button><button type="button" data-layout="fusion">Fusion</button><button type="button" data-layout="kicad">KiCad</button><button type="button" id="openLtspice" data-workspace="ltspice">LTspice</button><button type="button" id="openMechanical" data-workspace="ansys">ANSYS</button><button type="button" id="openMachine" data-workspace="shop">Shop floor</button><button type="button" data-open-diagnostics>Diagnostics</button>';
+ document.body.prepend(dock);
+ let activeWorkspace='cad';
+ function setWorkspace(name){activeWorkspace=name;for(const b of dock.querySelectorAll('button')){const selected=b.dataset.layout?name==='cad'&&b.dataset.layout===layout:b.dataset.workspace===name;b.setAttribute('aria-pressed',String(!!selected));}}
+ window.FrontierWorkspaceTabs=Object.freeze({set:setWorkspace,get:()=>activeWorkspace});
  $('canvasArea').prepend($('pcbStage'));$('canvasArea').prepend($('cadStage'));
  shell.querySelector('.statusbar').append($('status'));
  const drawer=$('drawer'),content=$('drawerContent'),editor=$('document').closest('section');
@@ -2461,8 +2466,7 @@ function start(){
   $('drawerTitle').textContent={examples:'Examples',files:'GitHub repository',document:'Design document',settings:'Preferences',machine:'Shop floor'}[name]||'Workspace';
   drawer.hidden=false;closeMenu();
  }
- const versionButton=$('appVersion'),versionHome=shell.querySelector('.workspace-switch');
- const UPDATE_REPO='JadanPoll/Frontier.Engineers_Workshop';
+  const UPDATE_REPO='JadanPoll/Frontier.Engineers_Workshop';
  const buildCommit=(location.pathname.match(/\/([a-f0-9]{40})\/portable\.html$/i)||[])[1]||'';
  const pinnedPage=sha=>'https://raw.githack.com/'+UPDATE_REPO+'/'+sha+'/portable.html';
  versionButton.textContent='v'+APP_VERSION+(buildCommit?' · '+buildCommit.slice(0,7):'');
@@ -2930,7 +2934,7 @@ function start(){
   completeSketch:shape=>{pendingSketch=shape;sub='solid';render();hint('Sketch ready. Choose Extrude.');}
  };
  function render(){
-  mkMenu();shell.className=layout;document.querySelectorAll('#geometryShell [data-layout]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.layout===layout));
+  mkMenu();shell.className=layout;setWorkspace(activeWorkspace);
   $('appMark').innerHTML=layout==='blender'?
    '<svg viewBox="0 0 36 28" width="27" height="23"><path fill="#ef832b" d="M15 3l7 5 6-2 4 3-5 2c8 4 7 11 0 15-7 4-18 1-20-5l-6 1 5-5H1l5-5h9L8 5l3-3 9 6z"/><ellipse cx="20" cy="18" rx="8" ry="5.5" fill="#eee"/><ellipse cx="20" cy="18" rx="5.5" ry="3.8" fill="#477eb4"/></svg>':
    '<svg viewBox="0 0 28 28" width="23" height="23"><path fill="#e88724" d="M4 3h20v6H11v5h10v6H11v6H4z"/></svg>';
@@ -2944,6 +2948,7 @@ function start(){
   hint(layout==='blender'?'Blender workspace · Select a model or use the toolbar':layout==='kicad'?'KiCad workspace · Select a component or net':'Fusion workspace · Design');
  }
  function switchLayout(next){
+  shell.hidden=false;setWorkspace('cad');
   if(next===layout){
    if(next==='kicad'&&state().mode!=='pcb')api.switchMode('pcb');
    if(next!=='kicad'&&state().mode==='pcb')api.switchMode('cad');
@@ -2959,7 +2964,10 @@ function start(){
   try{localStorage.setItem('geometry-layout',next);}catch{}
   render();
  }
- shell.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>switchLayout(b.dataset.layout));
+ dock.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>{
+  window.GeometryShopFloor?.close();window.FrontierLTspice?.close();window.FrontierMechanical?.close();
+  shell.hidden=false;setWorkspace('cad');switchLayout(b.dataset.layout);
+ });
  window.addEventListener('geometry-document-reset',()=>{editing=false;api.faceSelection=false;selectedFeature=null;playing=false;cancelAnimationFrame(raf);keys.clear();animBase=null;frame=1;});
  window.addEventListener('geometry-pick',e=>{
   if(!editing){selected=e.detail!==null;api.view()?.setSelected(selected);renderPanels();}
@@ -3714,7 +3722,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 /* Application workspaces. The geometry canvas and engine remain shared. */
 body.geometry-app { margin:0!important; overflow:hidden; font:12px system-ui,-apple-system,sans-serif; }
 body.geometry-app > main {display:none!important}
-#geometryShell {position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;font:12px system-ui,-apple-system,sans-serif;--bg:#303030;--panel:#383838;--header:#262626;--line:#191919;--text:#ddd;--muted:#aaa;--accent:#4776a4;color:var(--text);background:var(--bg);z-index:5}
+#workspaceDock {position:fixed;inset:0 0 auto;z-index:100002;height:36px;display:flex;align-items:center;gap:4px;padding:2px 6px;overflow-x:auto;overscroll-behavior-x:contain;white-space:nowrap;background:#262626;border-bottom:1px solid #171717;color:#ddd;font:12px system-ui,-apple-system,sans-serif}
+#workspaceDock button {flex:none;min-height:27px;padding:4px 9px;border:1px solid #4a4a4a;border-radius:3px;background:transparent;color:inherit;font:inherit;white-space:nowrap;cursor:pointer}
+#workspaceDock button:hover {background:#ffffff18}
+#workspaceDock button[aria-pressed=true] {background:#4776a4;color:#fff}
+#workspaceDock button:focus-visible {outline:2px solid #5aa5e8;outline-offset:1px}
+#geometryShell {position:fixed;inset:36px 0 0;display:flex;flex-direction:column;overflow:hidden;font:12px system-ui,-apple-system,sans-serif;--bg:#303030;--panel:#383838;--header:#262626;--line:#191919;--text:#ddd;--muted:#aaa;--accent:#4776a4;color:var(--text);background:var(--bg);z-index:5}
 #geometryShell * {box-sizing:border-box}
 #geometryShell button,#geometryShell select,#geometryShell input {font:inherit;color:inherit;min-height:0;border-radius:3px;border:1px solid transparent;padding:4px 7px;background:transparent}
 #geometryShell button {cursor:pointer;white-space:nowrap}
@@ -3894,6 +3907,8 @@ body.geometry-app > main {display:none!important}
 .precision-touch-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
 .precision-touch-row select{min-height:36px}
 .shop-floor-experience[hidden]{display:none!important}
+#shopFloorExperience{inset:36px 0 0}
+@media (max-width:680px){#workspaceDock{height:38px}#geometryShell{top:38px}#shopFloorExperience{top:38px}}
 .shop-floor-experience{position:fixed;inset:0;z-index:30000;display:flex;flex-direction:column;background:#151d22;color:#e5ecee;font:14px/1.45 system-ui,-apple-system,sans-serif}
 .shop-floor-top{display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 12px;border-bottom:1px solid #364249;background:#202a30}
 .shop-floor-top>div{display:grid;min-width:170px}.shop-floor-top>div strong{font-size:13px;letter-spacing:.12em;color:#f0a354}.shop-floor-top>div span{font-size:12px;color:#b7c4c8}
@@ -4685,9 +4700,11 @@ window.addEventListener('geometry-workspace-change',()=>{
  else{sceneView.update(sceneWithCadPreview(),null);updateWorldDisplayContent();}
  sceneView.drawSoon();
 });
-function close(){stopLaserFrame();state.laser.frameProgress=-1;state.laser.framed=false;shell.hidden=true;if(versionHome&&versionButton)versionHome.append(versionButton);if(moveFrame)cancelAnimationFrame(moveFrame);}
+function close(){stopLaserFrame();state.laser.frameProgress=-1;state.laser.framed=false;shell.hidden=true;if(moveFrame)cancelAnimationFrame(moveFrame);const geometry=$('geometryShell');if(geometry)geometry.hidden=false;window.FrontierWorkspaceTabs?.set('cad');}
 function open(){
- shell.hidden=false;if(versionButton)$('shopExit').before(versionButton);renderStation();requestAnimationFrame(()=>{buildScene();});
+ window.FrontierLTspice?.close();window.FrontierMechanical?.close();
+ const geometry=$('geometryShell');if(geometry)geometry.hidden=true;
+ shell.hidden=false;window.FrontierWorkspaceTabs?.set('shop');renderStation();requestAnimationFrame(()=>{buildScene();});
 }
 $('shopExit').addEventListener('click',close);
 window.GeometryShopFloor={open,close,stations,getState:()=>({available:true,open:!shell.hidden,activeStation:active,station:active?stations[active].name:null,sceneReady:!!sceneView,canvas:sceneView?{width:$('shopScene').width,height:$('shopScene').height}:null})};
@@ -4769,7 +4786,7 @@ const $=id=>document.getElementById(id);
 const style=document.createElement('style');
 style.id='frontier-ltspice-style';
 style.textContent=[
-'#ltspiceWorkspace{position:fixed;inset:0;z-index:100000;background:#d9d9d9;color:#111;font:13px Arial,sans-serif;display:flex;flex-direction:column}',
+'#ltspiceWorkspace{position:fixed;inset:36px 0 0;z-index:100000;background:#d9d9d9;color:#111;font:13px Arial,sans-serif;display:flex;flex-direction:column}',
 '#ltspiceWorkspace[hidden]{display:none!important}',
 '#ltspiceWorkspace button,#ltspiceWorkspace select,#ltspiceWorkspace input{font:inherit;color:inherit}',
 '.lt-title{height:34px;display:flex;align-items:center;gap:9px;padding:0 10px;background:#f5f5f5;border-bottom:1px solid #aaa}',
@@ -4889,13 +4906,12 @@ async function run(){
 function close(){
  shell.hidden=true;
  const geometry=document.getElementById('geometryShell');if(geometry)geometry.hidden=false;
- const button=document.getElementById('openLtspice');if(button)button.setAttribute('aria-pressed','false');
+ window.FrontierWorkspaceTabs?.set('cad');
 }
 function open(){
- window.GeometryShopFloor?.close();
+ window.GeometryShopFloor?.close();window.FrontierMechanical?.close();
  const geometry=document.getElementById('geometryShell');if(geometry)geometry.hidden=true;
- shell.hidden=false;
- const button=document.getElementById('openLtspice');if(button)button.setAttribute('aria-pressed','true');
+ shell.hidden=false;window.FrontierWorkspaceTabs?.set('ltspice');
  syncModel();requestAnimationFrame(drawPlot);
 }
 shell.querySelectorAll('[data-part]').forEach(el=>el.addEventListener('click',()=>selectPart(el.dataset.part)));
@@ -4910,11 +4926,9 @@ $in('ltShowNet').addEventListener('click',()=>showTab(activeTab==='netlist'?'wav
 $in('ltTools').addEventListener('click',()=>{$in('ltStatus').textContent='Select V1, R1, or C1 to inspect its properties.';});
 window.addEventListener('resize',drawPlot);
 window.addEventListener('keydown',event=>{if(!shell.hidden&&event.key==='Escape')close();});
-const workspace=document.querySelector('#geometryShell .workspace-switch');
-if(workspace&&!document.getElementById('openLtspice')){
- const button=document.createElement('button');button.id='openLtspice';button.type='button';button.textContent='LTspice';button.setAttribute('aria-pressed','false');button.addEventListener('click',open);
- const shop=document.getElementById('openMachine');workspace.insertBefore(button,shop||null);
-}
+const workspace=document.querySelector('#workspaceDock');
+const button=document.getElementById('openLtspice');
+if(workspace&&button)button.addEventListener('click',open);
 selectPart(selected);syncModel();
 window.FrontierLTspice=Object.freeze({open,close});
 })();
@@ -5182,7 +5196,7 @@ window.FrontierMechanicalScene=Object.freeze({create});
 function create(){
 const style=document.createElement('style');
 style.textContent=[
-'#mechanicalWorkspace{position:fixed;inset:0;z-index:100001;background:#22272c;color:#e7eaed;font:13px Arial,sans-serif;display:flex;flex-direction:column}',
+'#mechanicalWorkspace{position:fixed;inset:36px 0 0;z-index:100001;background:#22272c;color:#e7eaed;font:13px Arial,sans-serif;display:flex;flex-direction:column}',
 '#mechanicalWorkspace[hidden]{display:none!important}.mw-title{height:32px;background:#32383e;display:flex;align-items:center;padding:0 10px;gap:12px}.mw-brand{color:#f1a33c;font-weight:bold}.mw-doc{flex:1;color:#c3c8cc}.mw-title button,.mw-menu button,.mw-ribbon button,.mw-tree button,.mw-actions button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;padding:6px 9px;min-height:28px}.mw-title button:hover,.mw-menu button:hover,.mw-ribbon button:hover,.mw-tree button:hover{background:#414950;border-color:#626a71}',
 '.mw-menu{height:31px;background:#3a4046;display:flex;align-items:center;padding:0 7px;border-bottom:1px solid #16191b}.mw-menu button{padding:4px 10px}.mw-ribbon{min-height:54px;background:#2d3338;display:flex;align-items:center;gap:5px;padding:5px 9px;border-bottom:1px solid #151719}.mw-ribbon .mw-run{background:#b76527;border-color:#e09251;color:white;font-weight:bold}.mw-ribbon .mw-group{border-left:1px solid #505960;padding-left:10px;margin-left:3px}.mw-ribbon .mw-spacer{flex:1}',
 '.mw-work{flex:1;min-height:0;display:grid;grid-template-columns:205px minmax(260px,1fr) 260px}.mw-tree{background:#292f34;border-right:1px solid #141719;overflow:auto;padding:8px}.mw-tree-head,.mw-inspector-head{font-weight:bold;color:#f0a23d;padding:6px 4px}.mw-tree button{display:block;width:100%;text-align:left;border-radius:3px}.mw-tree button[aria-pressed=true]{background:#514235;border-color:#a66a35}.mw-tree .mw-indent{padding-left:22px;color:#c9cdd0}.mw-view{position:relative;background:#1f2529;min-width:0;display:flex;flex-direction:column}.mw-viewbar{height:30px;display:flex;align-items:center;gap:12px;background:#292f34;padding:0 9px;color:#c2c8cc}.mw-canvas{width:100%;height:100%;min-height:200px;display:block;touch-action:none}.mw-overlay{position:absolute;left:12px;top:42px;background:#2a3035e8;border:1px solid #525b61;padding:8px 10px;pointer-events:none;line-height:1.5}.mw-right{background:#292f34;border-left:1px solid #141719;overflow:auto;padding:10px}.mw-inspector-head{border-bottom:1px solid #495159;padding:5px 0 9px}.mw-form{display:grid;gap:10px;padding:11px 2px}.mw-form label{display:grid;gap:4px;color:#cbd0d3}.mw-form input,.mw-form select{width:100%;padding:6px;background:#1f2529;border:1px solid #586168;border-radius:3px;color:#f3f4f5;min-height:32px}.mw-units{font-size:11px;color:#aeb6bb}.mw-actions{display:flex;gap:6px;flex-wrap:wrap}.mw-actions button{border-color:#596268;background:#363d42}.mw-bottom{height:145px;min-height:95px;max-height:36vh;border-top:1px solid #151719;background:#282e33;display:grid;grid-template-columns:1fr 280px}.mw-results{padding:8px 12px;overflow:auto}.mw-result-title{font-weight:bold;color:#e9a144;margin-bottom:6px}.mw-result-line{color:#c7cdd1;line-height:1.6}.mw-status{background:#1d2226;border-left:1px solid #141719;padding:8px;color:#c3c8cc;overflow:auto}.mw-status strong{color:#e9a144}.mw-version{position:absolute;right:12px;bottom:12px;background:#30383f;border:1px solid #67727a;border-radius:18px;padding:5px 10px;color:#f0a23d}.mw-legend{position:absolute;bottom:42px;left:12px;background:#252b30e8;padding:6px 8px;color:#d1d7dc;border-radius:4px}',
@@ -5220,15 +5234,16 @@ function updateControls(){const imported=$('mwGeometryMode').value==='gmsh';shel
 function generateMesh(){updateControls();$('mwMesh').disabled=true;say('Building the volume mesh and identifying end faces…');window.FrontierFEAEngine.mesh(model()).then(data=>{meshPreview=data;result=null;view='geometry';$('mwViewLabel').textContent='Mesh';$('mwResultTitle').textContent='Volume mesh';$('mwResult').textContent=data.source+' · '+data.elements.length+' TET4 elements · '+data.nodes.length+' nodes · '+data.fixedNodes.length+' fixed-face nodes · '+data.loadNodes.length+' loaded-face nodes';say('3D volume mesh ready. End conditions use global X faces.');draw();}).catch(e=>say('Mesh failed: '+(e.message||e))).finally(()=>{$('mwMesh').disabled=false;});}
 function solve(){updateControls();$('mwSolve').disabled=true;say('Assembling 3D tetrahedral stiffness and solving in worker…');window.FrontierFEAEngine.run(model()).then(r=>{result=r;meshPreview=r;view='stress';$('mwViewLabel').textContent='Equivalent Stress';$('mwResultTitle').textContent='Solution · Equivalent (von Mises) Stress';$('mwResult').textContent='Maximum: '+r.maxStress.toPrecision(4)+' MPa · Max deformation: '+r.maxDisplacement.toPrecision(4)+' mm · '+r.elements.length+' TET4 · '+r.iterations+' CG iterations';say(r.solver+' · '+r.source+'. Linear elastic; fixed minimum-X face, force on maximum-X face.');draw();}).catch(e=>say('Solve failed: '+(e.message||e))).finally(()=>{$('mwSolve').disabled=false;});}
 function show(which){view=which;$('mwViewLabel').textContent=which==='stress'?'Equivalent Stress':which==='deformation'?'Total Deformation':which==='mesh'?'Mesh':'Geometry';draw();}
-function open(){window.GeometryShopFloor?.close();window.FrontierLTspice?.close();const g=document.getElementById('geometryShell');if(g)g.hidden=true;shell.hidden=false;resize();updateControls();}
-function close(){shell.hidden=true;const g=document.getElementById('geometryShell');if(g)g.hidden=false;const b=document.getElementById('openMechanical');if(b)b.setAttribute('aria-pressed','false');}
+function open(){window.GeometryShopFloor?.close();window.FrontierLTspice?.close();const g=document.getElementById('geometryShell');if(g)g.hidden=true;shell.hidden=false;window.FrontierWorkspaceTabs?.set('ansys');resize();updateControls();}
+function close(){shell.hidden=true;const g=document.getElementById('geometryShell');if(g)g.hidden=false;window.FrontierWorkspaceTabs?.set('cad');}
 shell.querySelectorAll('[data-node]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.node;shell.querySelectorAll('[data-node]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));const labels={geometry:'Geometry',material:'Material',mesh:'Mesh',support:'Fixed Support',load:'Force',solution:'Solution',stress:'Equivalent Stress',deformation:'Total Deformation',project:'Static Structural'};$('mwInspectorTitle').textContent=labels[selected]||'Static Structural';if(selected==='stress')show('stress');if(selected==='deformation')show('deformation');}));
 $('mwClose').addEventListener('click',close);$('mwSolve').addEventListener('click',solve);$('mwMesh').addEventListener('click',generateMesh);$('mwImport').addEventListener('click',()=>$('mwFile').click());$('mwFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{gmsh=await file.text();$('mwGeometryMode').value='gmsh';changed();updateControls();say('Loaded '+file.name+' · generate the volume mesh to review imported tetrahedra.');generateMesh();}catch(x){say('Import failed: '+(x.message||x));}});$('mwStress').addEventListener('click',()=>show('stress'));$('mwDeflection').addEventListener('click',()=>show('deformation'));$('mwModel').addEventListener('click',()=>show('geometry'));$('mwFit').addEventListener('click',resize);
 $('mwReset').addEventListener('click',()=>{gmsh='';$('mwFile').value='';[['mwGeometryMode','block'],['mwLength','120'],['mwWidth','30'],['mwHeight','20'],['mwLoad','100'],['mwYoung','200000'],['mwPoisson','0.3'],['mwNX','6'],['mwNY','2'],['mwNZ','2']].forEach(([id,v])=>$(id).value=v);changed();updateControls();say('3D cantilever study restored.');});
 $('mwGeometryMode').addEventListener('change',()=>{changed();updateControls();});shell.querySelectorAll('input[type=number]').forEach(i=>i.addEventListener('input',changed));
 window.addEventListener('resize',()=>{if(!shell.hidden)resize();});window.addEventListener('keydown',e=>{if(!shell.hidden&&e.key==='Escape')close();});
-const workspace=document.querySelector('#geometryShell .workspace-switch');
-if(workspace&&!document.getElementById('openMechanical')){const b=document.createElement('button');b.id='openMechanical';b.type='button';b.textContent='ANSYS';b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>{open();b.setAttribute('aria-pressed','true');});const shop=document.getElementById('openMachine');workspace.insertBefore(b,shop||null);}
+const workspace=document.querySelector('#workspaceDock');
+const b=document.getElementById('openMechanical');
+if(workspace&&b)b.addEventListener('click',open);
 window.FrontierMechanical=Object.freeze({open,close});
 })();
 
