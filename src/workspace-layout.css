@@ -6,6 +6,7 @@ body.geometry-app > main {display:none!important}
 #workspaceDock button:hover {background:#ffffff18}
 #workspaceDock button[aria-pressed=true] {background:#4776a4;color:#fff}
 #workspaceDock button:focus-visible {outline:2px solid #5aa5e8;outline-offset:1px}
+#workspaceDock #appVersion {margin-left:auto;flex:none;min-height:26px;padding:4px 9px;border:1px solid #4a4a4a;background:#364047;color:#dfe7eb;font:700 11px system-ui,-apple-system,sans-serif;text-decoration:none}
 #geometryShell {position:fixed;inset:36px 0 0;display:flex;flex-direction:column;overflow:hidden;font:12px system-ui,-apple-system,sans-serif;--bg:#303030;--panel:#383838;--header:#262626;--line:#191919;--text:#ddd;--muted:#aaa;--accent:#4776a4;color:var(--text);background:var(--bg);z-index:5}
 #geometryShell * {box-sizing:border-box}
 #geometryShell button,#geometryShell select,#geometryShell input {font:inherit;color:inherit;min-height:0;border-radius:3px;border:1px solid transparent;padding:4px 7px;background:transparent}
