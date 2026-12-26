@@ -41,14 +41,14 @@ function addFace(indices,color,shade,station){
  mesh.faces.push(indices);mesh.faceColors.push(faceColor(color,shade));faceStation.push(station||null);
 }
 function addChamferBox(x,y,z,w,d,h,bevel,color,station){
- const b=Math.max(0,Math.min(bevel,w/2,d/2,h/2)),corners=[[0,0],[1,0],[1,1],[0,1]],rings=[];
+ const base=mesh.vertices.length,b=Math.max(0,Math.min(bevel,w/2,d/2,h/2)),corners=[[0,0],[1,0],[1,1],[0,1]];
  for(const [height,inset] of [[0,b],[b,0],[h-b,0],[h,b]])for(const [ix,iy] of corners)
-  rings.push([x+(ix?w-inset:inset),y+(iy?d-inset:inset),z+height]);
+  mesh.vertices.push([x+(ix?w-inset:inset),y+(iy?d-inset:inset),z+height]);
  for(let band=0;band<3;band++)for(let i=0;i<4;i++){
-  const n=(i+1)%4,a=band*4+i,b0=band*4+n,c=(band+1)*4+n,d0=(band+1)*4+i;
+  const n=(i+1)%4,a=base+band*4+i,b0=base+band*4+n,c=base+(band+1)*4+n,d0=base+(band+1)*4+i;
   addFace([a,b0,c,d0],color,[.72,.96,.96][band],station);
  }
- addFace([3,2,1,0],color,.68,station);addFace([12,13,14,15],color,1,station);
+ addFace([base+3,base+2,base+1,base],color,.68,station);addFace([base+12,base+13,base+14,base+15],color,1,station);
 }
 function cylinderAlong(a,b,r,sides,color,station){
  const dir=norm(sub(b,a));if(!dir)return;
@@ -113,7 +113,7 @@ addTubePath([[-.35,-4.10,1.64],[-.35,-4.10,2.08],[.04,-4.10,2.08]],.026,6,C.dark
 addTubePath([[.46,-4.10,1.64],[.46,-4.10,1.98],[.67,-4.10,1.98],[.67,-4.10,1.64]],.028,6,C.blue,null);
 addChamferBox(1.28,-4.16,1.50,.18,.12,.30,.025,C.dark,null);
 addChamferBox(1.31,-4.09,1.58,.12,.02,.12,.015,C.orange,null);
-addTubePath([[2.05,-4.48,.18],[2.05,-4.48,3.24],[3.25,-4.48,3.24]],.035,8,C.steel,null);
+addTubePath([[2.05,-4.40,.18],[2.05,-4.40,3.24],[3.25,-4.40,3.24]],.035,8,C.steel,null);
 for(const x of [-3.9,-.2,3.4]){
  addChamferBox(x,-1.0,3.30,1.42,.18,.10,.04,C.dark,null);
  addChamferBox(x+.08,-.94,3.24,1.26,.06,.045,.02,C.white,null);
@@ -228,6 +228,21 @@ addBox(.82,1.50,1.19,.47,.25,.04,C.dark,'bench');
 addBox(.85,1.53,1.23,.41,.19,.02,C.steel,'bench');
 addBox(1.04,1.42,1.25,.035,.48,.025,C.orange,'bench');
 addBox(1.20,1.48,1.23,.08,.09,.18,C.blue,'bench');
+// Round machine details add scale cues without adding external assets.
+for(const z of [2.12,.88])for(let i=0;i<4;i++){
+ const a=i*Math.PI/2,cx=-4.1,cz=z,rad=.29,y=-2.76;
+ addTubePath([[cx,y,cz],[cx+Math.cos(a)*rad,y,cz+Math.sin(a)*rad]],.022,6,C.steel,'bandsaw');
+}
+for(const x of [2.48,4.16])addCylinder(x,-1.18,.58,.035,2.05,'z',10,C.steel,'printer');
+addTubePath([[4.39,-.75,2.32],[4.35,-.80,2.67],[3.86,-1.16,2.72],[3.60,-1.22,2.34]],.024,7,C.white,'printer');
+addDiskY(4.38,-.78,2.32,.34,.10,C.dark,'printer');
+addDiskY(4.38,-.66,2.32,.25,.07,C.orange,'printer');
+addCylinder(4.38,-.59,2.32,.06,.10,'y',10,C.steel,'printer');
+addTubePath([[2.55,1.54,.75],[2.78,1.73,1.60]],.025,6,C.steel,'laser');
+addTubePath([[4.15,1.54,.75],[3.92,1.73,1.60]],.025,6,C.steel,'laser');
+addCylinder(3.06,1.50,1.72,.032,.62,'x',10,C.steel,'laser');
+addCylinder(-1.35,1.48,1.39,.035,.34,'x',10,C.steel,'bench');
+addTubePath([[-1.18,1.65,1.39],[-1.18,1.31,1.39]],.025,8,C.steel,'bench');
 // Recessed waypoint rings keep the floor navigable without four bright square tiles.
 for(const [x,y] of [[-4.1,.1],[0,0],[3.3,.2],[3.3,3.75]]){
  addRingZ(x,y,.008,.24,.31,.022,18,C.orange,null);
