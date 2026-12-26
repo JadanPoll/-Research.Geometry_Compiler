@@ -180,7 +180,6 @@ for(const [id,spec] of Object.entries(worldScreens)){
  face.innerHTML='<div class="shop-world-screen-head"><span class="shop-world-screen-led"></span><strong></strong><small></small></div><div class="shop-world-screen-lines"></div><div class="shop-world-screen-foot"></div>';
  screenLayer.append(face);spec.element=face;
 }
-const versionButton=$('appVersion'),versionHome=document.querySelector('#geometryShell .workspace-switch');
 let sceneView=null,active=null,moveFrame=0,moveToken=0,laserFrameRAF=0,laserFrameToken=0;
 function stopLaserFrame(){
  laserFrameToken++;
@@ -707,9 +706,11 @@ window.addEventListener('geometry-workspace-change',()=>{
  else{sceneView.update(sceneWithCadPreview(),null);updateWorldDisplayContent();}
  sceneView.drawSoon();
 });
-function close(){stopLaserFrame();state.laser.frameProgress=-1;state.laser.framed=false;shell.hidden=true;if(versionHome&&versionButton)versionHome.append(versionButton);if(moveFrame)cancelAnimationFrame(moveFrame);}
+function close(){stopLaserFrame();state.laser.frameProgress=-1;state.laser.framed=false;shell.hidden=true;if(moveFrame)cancelAnimationFrame(moveFrame);const geometry=$('geometryShell');if(geometry)geometry.hidden=false;window.FrontierWorkspaceTabs?.set('cad');}
 function open(){
- shell.hidden=false;if(versionButton)$('shopExit').before(versionButton);renderStation();requestAnimationFrame(()=>{buildScene();});
+ window.FrontierLTspice?.close();window.FrontierMechanical?.close();
+ const geometry=$('geometryShell');if(geometry)geometry.hidden=true;
+ shell.hidden=false;window.FrontierWorkspaceTabs?.set('shop');renderStation();requestAnimationFrame(()=>{buildScene();});
 }
 $('shopExit').addEventListener('click',close);
 window.GeometryShopFloor={open,close,stations,getState:()=>({available:true,open:!shell.hidden,activeStation:active,station:active?stations[active].name:null,sceneReady:!!sceneView,canvas:sceneView?{width:$('shopScene').width,height:$('shopScene').height}:null})};
