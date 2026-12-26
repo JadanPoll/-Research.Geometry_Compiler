@@ -37,8 +37,7 @@ function start(){
  const icon=n=>'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">'+(paths[n]||paths.file)+'</svg>';
  const shell=document.createElement('div');shell.id='geometryShell';shell.className='blender';
  shell.innerHTML=`
- <div class="appbar bar line"><span id="appMark"></span><div class="menubar bar" id="menus"></div><span class="grow"></span>
- <div class="workspace-switch"><button data-layout="blender">Blender</button><button data-layout="fusion">Fusion</button><button data-layout="kicad">KiCad</button><button id="openMachine">Shop floor</button><button type="button" data-open-diagnostics>Diagnostics</button></div></div>
+ <div class="appbar bar line"><span id="appMark"></span><div class="menubar bar" id="menus"></div><span class="grow"></span></div>
  <div class="workspace-tabs bar line" id="tabs"></div>
  <div class="workspace-body">
  <div class="viewport-area">
@@ -55,6 +54,12 @@ function start(){
  <div id="drawer" class="drawer" hidden><div class="bar"><strong class="grow" id="drawerTitle">Workspace</strong><button id="closeDrawer">Close</button></div><div id="drawerContent"></div></div>
  `;
  document.body.append(shell);document.body.classList.add('geometry-app');
+ const dock=document.createElement('nav');dock.id='workspaceDock';dock.className='workspace-switch';dock.setAttribute('aria-label','Engineering workspaces');
+ dock.innerHTML='<button type="button" data-layout="blender">Blender</button><button type="button" data-layout="fusion">Fusion</button><button type="button" data-layout="kicad">KiCad</button><button type="button" id="openLtspice" data-workspace="ltspice">LTspice</button><button type="button" id="openMechanical" data-workspace="ansys">ANSYS</button><button type="button" id="openMachine" data-workspace="shop">Shop floor</button><button type="button" data-open-diagnostics>Diagnostics</button>';
+ document.body.prepend(dock);
+ let activeWorkspace='cad';
+ function setWorkspace(name){activeWorkspace=name;for(const b of dock.querySelectorAll('button')){const selected=b.dataset.layout?name==='cad'&&b.dataset.layout===layout:b.dataset.workspace===name;b.setAttribute('aria-pressed',String(!!selected));}}
+ window.FrontierWorkspaceTabs=Object.freeze({set:setWorkspace,get:()=>activeWorkspace});
  $('canvasArea').prepend($('pcbStage'));$('canvasArea').prepend($('cadStage'));
  shell.querySelector('.statusbar').append($('status'));
  const drawer=$('drawer'),content=$('drawerContent'),editor=$('document').closest('section');
@@ -549,7 +554,7 @@ function start(){
   completeSketch:shape=>{pendingSketch=shape;sub='solid';render();hint('Sketch ready. Choose Extrude.');}
  };
  function render(){
-  mkMenu();shell.className=layout;document.querySelectorAll('#geometryShell [data-layout]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.layout===layout));
+  mkMenu();shell.className=layout;setWorkspace(activeWorkspace);
   $('appMark').innerHTML=layout==='blender'?
    '<svg viewBox="0 0 36 28" width="27" height="23"><path fill="#ef832b" d="M15 3l7 5 6-2 4 3-5 2c8 4 7 11 0 15-7 4-18 1-20-5l-6 1 5-5H1l5-5h9L8 5l3-3 9 6z"/><ellipse cx="20" cy="18" rx="8" ry="5.5" fill="#eee"/><ellipse cx="20" cy="18" rx="5.5" ry="3.8" fill="#477eb4"/></svg>':
    '<svg viewBox="0 0 28 28" width="23" height="23"><path fill="#e88724" d="M4 3h20v6H11v5h10v6H11v6H4z"/></svg>';
@@ -563,6 +568,7 @@ function start(){
   hint(layout==='blender'?'Blender workspace · Select a model or use the toolbar':layout==='kicad'?'KiCad workspace · Select a component or net':'Fusion workspace · Design');
  }
  function switchLayout(next){
+  shell.hidden=false;setWorkspace('cad');
   if(next===layout){
    if(next==='kicad'&&state().mode!=='pcb')api.switchMode('pcb');
    if(next!=='kicad'&&state().mode==='pcb')api.switchMode('cad');
@@ -578,7 +584,10 @@ function start(){
   try{localStorage.setItem('geometry-layout',next);}catch{}
   render();
  }
- shell.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>switchLayout(b.dataset.layout));
+ dock.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>{
+  window.GeometryShopFloor?.close();window.FrontierLTspice?.close();window.FrontierMechanical?.close();
+  shell.hidden=false;setWorkspace('cad');switchLayout(b.dataset.layout);
+ });
  window.addEventListener('geometry-document-reset',()=>{editing=false;api.faceSelection=false;selectedFeature=null;playing=false;cancelAnimationFrame(raf);keys.clear();animBase=null;frame=1;});
  window.addEventListener('geometry-pick',e=>{
   if(!editing){selected=e.detail!==null;api.view()?.setSelected(selected);renderPanels();}
