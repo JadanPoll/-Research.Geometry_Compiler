@@ -4020,10 +4020,10 @@ const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const mesh={vertices:[],faces:[],faceColors:[]},faceStation=[];
 const MM_TO_SCENE=1.42/220,SAW_STOCK=[100,50,20],SAW_KERF_MM=1,SAW_TARGET_MM=35;
 const C={
- floor:[.29,.34,.36],wall:[.45,.49,.5],line:[.17,.2,.21],wood:[.56,.31,.14],
- woodLight:[.69,.44,.23],steel:[.45,.5,.53],dark:[.1,.13,.15],
- blue:[.13,.35,.52],blueLight:[.21,.49,.66],orange:[.92,.36,.08],
- green:[.12,.49,.34],red:[.74,.12,.1],glass:[.24,.57,.62],white:[.78,.82,.83]
+ floor:[.16,.19,.21],wall:[.10,.13,.15],line:[.055,.07,.08],wood:[.56,.32,.17],
+ woodLight:[.69,.44,.25],steel:[.43,.50,.56],dark:[.055,.075,.09],
+ blue:[.13,.31,.43],blueLight:[.24,.46,.57],orange:[.92,.30,.08],
+ green:[.10,.38,.29],red:[.74,.10,.08],glass:[.12,.31,.36],white:[.78,.84,.90]
 };
 function faceColor(color,shade){return color.map(v=>Math.max(0,Math.min(1,v*shade)));}
 function addBox(x,y,z,w,d,h,color,station){
@@ -4051,13 +4051,91 @@ function addDiskY(cx,cy,cz,r,depth,color,station){
  mesh.faces.push(Array.from({length:sides},(_,i)=>n+sides+i).reverse());
  mesh.faceColors.push(faceColor(color,.83));faceStation.push(station||null);
 }
+function addFace(indices,color,shade,station){
+ mesh.faces.push(indices);mesh.faceColors.push(faceColor(color,shade));faceStation.push(station||null);
+}
+function addChamferBox(x,y,z,w,d,h,bevel,color,station){
+ const base=mesh.vertices.length,b=Math.max(0,Math.min(bevel,w/2,d/2,h/2)),corners=[[0,0],[1,0],[1,1],[0,1]];
+ for(const [height,inset] of [[0,b],[b,0],[h-b,0],[h,b]])for(const [ix,iy] of corners)
+  mesh.vertices.push([x+(ix?w-inset:inset),y+(iy?d-inset:inset),z+height]);
+ for(let band=0;band<3;band++)for(let i=0;i<4;i++){
+  const n=(i+1)%4,a=base+band*4+i,b0=base+band*4+n,c=base+(band+1)*4+n,d0=base+(band+1)*4+i;
+  addFace([a,b0,c,d0],color,[.72,.96,.96][band],station);
+ }
+ addFace([base+3,base+2,base+1,base],color,.68,station);addFace([base+12,base+13,base+14,base+15],color,1,station);
+}
+function cylinderAlong(a,b,r,sides,color,station){
+ const dir=norm(sub(b,a));if(!dir)return;
+ const ref=Math.abs(dir[2])<.85?[0,0,1]:[0,1,0],u=norm(cross(ref,dir)),v=cross(dir,u),start=mesh.vertices.length;
+ for(const p of [a,b])for(let i=0;i<sides;i++){
+  const angle=2*Math.PI*i/sides,co=Math.cos(angle)*r,si=Math.sin(angle)*r;
+  mesh.vertices.push([p[0]+u[0]*co+v[0]*si,p[1]+u[1]*co+v[1]*si,p[2]+u[2]*co+v[2]*si]);
+ }
+ for(let i=0;i<sides;i++){const j=(i+1)%sides;addFace([start+i,start+j,start+sides+j,start+sides+i],color,i%2?.94:1,station);}
+ addFace(Array.from({length:sides},(_,i)=>start+sides-1-i),color,.78,station);
+ addFace(Array.from({length:sides},(_,i)=>start+sides+i),color,.86,station);
+}
+function addCylinder(cx,cy,cz,r,len,axis,sides,color,station){
+ const start=[cx,cy,cz],end=[cx+(axis==='x'?len:0),cy+(axis==='y'?len:0),cz+(axis==='z'?len:0)];
+ cylinderAlong(start,end,r,sides,color,station);
+}
+function addTubePath(points,radius,sides,color,station){
+ for(let i=0;i<points.length-1;i++)cylinderAlong(points[i],points[i+1],radius,sides,color,station);
+}
+function addRingZ(cx,cy,cz,rInner,rOuter,h,sides,color,station){
+ const base=mesh.vertices.length;
+ for(const [radius,z] of [[rOuter,cz],[rInner,cz],[rOuter,cz+h],[rInner,cz+h]])
+  for(let i=0;i<sides;i++){const a=2*Math.PI*i/sides;mesh.vertices.push([cx+Math.cos(a)*radius,cy+Math.sin(a)*radius,z]);}
+ for(let i=0;i<sides;i++){const j=(i+1)%sides;
+  addFace([base+i,base+j,base+2*sides+j,base+2*sides+i],color,.96,station);
+  addFace([base+sides+j,base+sides+i,base+3*sides+i,base+3*sides+j],color,.78,station);
+  addFace([base+2*sides+i,base+2*sides+j,base+3*sides+j,base+3*sides+i],color,1,station);
+  addFace([base+j,base+i,base+sides+i,base+sides+j],color,.72,station);
+ }
+}
+function addShadowQuad(x,y,w,d,z,alphaDarkness){
+ const darkness=clamp(alphaDarkness,0,1),shade=1-darkness;
+ addBox(x,y,z,w,d,.004,[.018+shade*.055,.024+shade*.06,.03+shade*.07],null);
+}
 addBox(-6,-4.6,-.22,12,10,.22,C.floor,null);
 addBox(-6,-4.6,0,12,.18,3.7,C.wall,null);
 addBox(-6,-4.6,0,.18,10,3.7,C.wall,null);
 addBox(5.82,-4.6,0,.18,10,3.7,C.wall,null);
+// Wall caps, rubber kick plates and a high-contrast service stripe.
+addChamferBox(-5.82,-4.47,3.42,11.64,.22,.18,.05,C.steel,null);
+addChamferBox(-5.82,-4.43,.02,11.64,.12,.14,.025,C.dark,null);
+addChamferBox(-5.82,-4.45,.88,11.64,.075,.075,.02,C.blue,null);
+addChamferBox(-5.84,-4.38,.02,.12,9.78,.14,.02,C.dark,null);
+addChamferBox(5.82,-4.38,.02,.12,9.78,.14,.02,C.dark,null);
+addChamferBox(-5.82,-4.38,.88,.075,9.78,.075,.02,C.blue,null);
+addChamferBox(5.82,-4.38,.88,.075,9.78,.075,.02,C.blue,null);
+// Expansion joints and understated painted work-zone borders.
+for(const x of [-3,0,3])addBox(x,-4.36,.003,.018,9.55,.006,C.line,null);
+for(const y of [-2.8,0,2.9])addBox(-5.72,y,.003,11.44,.018,.006,C.line,null);
+for(const [x,y,w,d] of [[-5.35,-2.8,2.25,1.95],[2.0,-2.75,2.55,2.05],[2.0,1.35,2.75,2.2],[-1.85,1.0,3.85,1.75]]){
+ addBox(x,y,.006,w,.025,.008,C.orange,null);addBox(x,y+d-.025,.006,w,.025,.008,C.orange,null);
+ addBox(x,y,.006,.025,d,.008,C.orange,null);addBox(x+w-.025,y,.006,.025,d,.008,C.orange,null);
+ addShadowQuad(x+.05,y+.05,w-.10,d-.10,.004,.55);
+}
+// Pegboard, recognizable hand tools, conduit and suspended shop lighting.
+addChamferBox(-1.85,-4.28,1.38,3.70,.10,1.26,.035,C.dark,null);
+addBox(-1.78,-4.17,1.46,3.56,.035,1.10,C.steel,null);
+for(let row=0;row<5;row++)for(let col=0;col<13;col++)
+ addCylinder(-1.62+col*.275,-4.125,1.57+row*.20,.018,.012,'y',8,C.dark,null);
+addTubePath([[-1.40,-4.10,1.72],[-1.22,-4.10,1.72],[-1.12,-4.10,1.83],[-1.22,-4.10,1.94],[-1.40,-4.10,1.94]],.025,6,C.orange,null);
+addTubePath([[-.35,-4.10,1.64],[-.35,-4.10,2.08],[.04,-4.10,2.08]],.026,6,C.dark,null);
+addTubePath([[.46,-4.10,1.64],[.46,-4.10,1.98],[.67,-4.10,1.98],[.67,-4.10,1.64]],.028,6,C.blue,null);
+addChamferBox(1.28,-4.16,1.50,.18,.12,.30,.025,C.dark,null);
+addChamferBox(1.31,-4.09,1.58,.12,.02,.12,.015,C.orange,null);
+addTubePath([[2.05,-4.40,.18],[2.05,-4.40,3.24],[3.25,-4.40,3.24]],.035,8,C.steel,null);
+for(const x of [-3.9,-.2,3.4]){
+ addChamferBox(x,-1.0,3.30,1.42,.18,.10,.04,C.dark,null);
+ addChamferBox(x+.08,-.94,3.24,1.26,.06,.045,.02,C.white,null);
+}
+for(const [x,y] of [[-4.9,-2.6],[2.25,-2.5],[4.48,2.75]])addShadowQuad(x,y,1.0,.65,.004,.68);
 // Bandsaw station
-addBox(-5.15,-2.6,0,2.1,1.55,.45,C.dark,'bandsaw');
-addBox(-4.8,-2.35,.45,1.4,1.1,2.2,C.blue,'bandsaw');
+addChamferBox(-5.15,-2.6,0,2.1,1.55,.45,.08,C.dark,'bandsaw');
+addChamferBox(-4.8,-2.35,.45,1.4,1.1,2.2,.10,C.blue,'bandsaw');
 addBox(-4.55,-2.35,.8,.9,1.1,.18,C.steel,'bandsaw');
 addBox(-4.55,-2.35,2.42,.9,1.1,.18,C.steel,'bandsaw');
 addDiskY(-4.1,-2.35,1.32,.48,.12,C.dark,'bandsaw');
@@ -4070,7 +4148,7 @@ addDiskY(-3.78,-2.0,2.05,.12,.08,C.red,'bandsaw');
 addBox(-3.9,-2.29,1.02,.13,.35,.5,C.dark,'bandsaw');
 addBox(-3.77,-2.25,1.08,.025,.27,.38,C.glass,'bandsaw');
 // Assembly bench station
-addBox(-1.7,1.15,.96,3.5,1.35,.2,C.wood,'bench');
+addChamferBox(-1.7,1.15,.96,3.5,1.35,.2,.07,C.wood,'bench');
 for(const [x,y] of [[-1.5,1.3],[1.45,1.3],[-1.5,2.25],[1.45,2.25]])addBox(x,y,0,.18,.18,.96,C.dark,'bench');
 addBox(-1.2,1.35,1.17,.75,.12,.2,C.woodLight,'bench');
 addBox(-.1,1.46,1.17,.85,.08,.22,C.woodLight,'bench');
@@ -4078,7 +4156,7 @@ addBox(.95,1.45,1.17,.45,.3,.08,C.steel,'bench');
 addBox(-1.48,2.02,1.18,.12,.16,.2,C.blue,'bench');
 addBox(-1.36,2.04,1.27,.58,.1,.09,C.white,'bench');
 // Voron style printer station
-addBox(2.22,-2.55,0,2.05,1.7,.48,C.dark,'printer');
+addChamferBox(2.22,-2.55,0,2.05,1.7,.48,.08,C.dark,'printer');
 addBox(2.32,-2.48,.5,.12,.12,2.45,C.steel,'printer');
 addBox(4.05,-2.48,.5,.12,.12,2.45,C.steel,'printer');
 addBox(2.32,-.92,.5,.12,.12,2.45,C.steel,'printer');
@@ -4091,8 +4169,8 @@ addBox(4.18,-2.36,.94,.08,.38,.58,C.dark,'printer');
 addBox(4.25,-2.32,1.02,.035,.3,.42,C.glass,'printer');
 addBox(4.27,-2.3,1.17,.045,.23,.09,C.green,'printer');
 // Enclosed laser station
-addBox(2.12,1.38,0,2.45,1.85,.42,C.dark,'laser');
-addBox(2.22,1.48,.43,2.25,1.65,1.25,C.blue,'laser');
+addChamferBox(2.12,1.38,0,2.45,1.85,.42,.08,C.dark,'laser');
+addChamferBox(2.22,1.48,.43,2.25,1.65,1.25,.07,C.blue,'laser');
 addBox(2.35,1.55,1.69,1.98,1.5,.1,C.glass,'laser');
 addBox(2.42,1.57,.55,1.85,.12,.85,C.dark,'laser');
 addBox(3.4,1.35,.55,.1,.1,.7,C.red,'laser');
@@ -4164,8 +4242,26 @@ addBox(.82,1.50,1.19,.47,.25,.04,C.dark,'bench');
 addBox(.85,1.53,1.23,.41,.19,.02,C.steel,'bench');
 addBox(1.04,1.42,1.25,.035,.48,.025,C.orange,'bench');
 addBox(1.20,1.48,1.23,.08,.09,.18,C.blue,'bench');
-// High visibility aisle waypoints
-for(const [x,y] of [[-4.1,.1],[0,0],[3.3,.2],[3.3,3.75]])addBox(x-.32,y-.32,.015,.64,.64,.025,C.orange,null);
+// Round machine details add scale cues without adding external assets.
+for(const z of [2.12,.88])for(let i=0;i<4;i++){
+ const a=i*Math.PI/2,cx=-4.1,cz=z,rad=.29,y=-2.76;
+ addTubePath([[cx,y,cz],[cx+Math.cos(a)*rad,y,cz+Math.sin(a)*rad]],.022,6,C.steel,'bandsaw');
+}
+for(const x of [2.48,4.16])addCylinder(x,-1.18,.58,.035,2.05,'z',10,C.steel,'printer');
+addTubePath([[4.39,-.75,2.32],[4.35,-.80,2.67],[3.86,-1.16,2.72],[3.60,-1.22,2.34]],.024,7,C.white,'printer');
+addDiskY(4.38,-.78,2.32,.34,.10,C.dark,'printer');
+addDiskY(4.38,-.66,2.32,.25,.07,C.orange,'printer');
+addCylinder(4.38,-.59,2.32,.06,.10,'y',10,C.steel,'printer');
+addTubePath([[2.55,1.54,.75],[2.78,1.73,1.60]],.025,6,C.steel,'laser');
+addTubePath([[4.15,1.54,.75],[3.92,1.73,1.60]],.025,6,C.steel,'laser');
+addCylinder(3.06,1.50,1.72,.032,.62,'x',10,C.steel,'laser');
+addCylinder(-1.35,1.48,1.39,.035,.34,'x',10,C.steel,'bench');
+addTubePath([[-1.18,1.65,1.39],[-1.18,1.31,1.39]],.025,8,C.steel,'bench');
+// Recessed waypoint rings keep the floor navigable without four bright square tiles.
+for(const [x,y] of [[-4.1,.1],[0,0],[3.3,.2],[3.3,3.75]]){
+ addRingZ(x,y,.008,.24,.31,.022,18,C.orange,null);
+ addCylinder(x,y,.008,.045,.018,'z',10,C.white,null);
+}
 const stations={
  bandsaw:{name:'Bandsaw',subtitle:'WOODSHOP · CUTTING STATION',target:[-4.15,-1.75,1.1],distance:7.4},
  bench:{name:'Assembly bench',subtitle:'WOODSHOP · MEASURING & FIT',target:[0,1.8,1.1],distance:6.5},
@@ -4194,7 +4290,6 @@ for(const [id,spec] of Object.entries(worldScreens)){
  face.innerHTML='<div class="shop-world-screen-head"><span class="shop-world-screen-led"></span><strong></strong><small></small></div><div class="shop-world-screen-lines"></div><div class="shop-world-screen-foot"></div>';
  screenLayer.append(face);spec.element=face;
 }
-const versionButton=$('appVersion'),versionHome=document.querySelector('#geometryShell .workspace-switch');
 let sceneView=null,active=null,moveFrame=0,moveToken=0,laserFrameRAF=0,laserFrameToken=0;
 function stopLaserFrame(){
  laserFrameToken++;
@@ -4706,7 +4801,7 @@ function buildScene(){
    const id=faceStation[face];if(id){approach(id);return;}
    if(hit?.point)walk(hit.point);
   },msg=>{const n=shell.querySelector('.shop-scene-tip');if(n)n.textContent=msg;});
-  sceneView.setAppearance('fusion');sceneView.setGridVisible(false);
+  sceneView.setAppearance('workshop');sceneView.setGridVisible(false);sceneView.showEdges=false;
   sceneView.yaw=.72;sceneView.pitch=.62;sceneView.distance=19;sceneView.target=[0,0,1.1];sceneView.dragMode='orbit';
   for(const type of ['pointermove','pointerup','wheel'])canvas.addEventListener(type,scheduleWorldDisplayPosition,{passive:true});
   window.addEventListener('resize',scheduleWorldDisplayPosition);
@@ -4731,7 +4826,7 @@ $('shopExit').addEventListener('click',close);
 window.GeometryShopFloor={open,close,stations,getState:()=>({available:true,open:!shell.hidden,activeStation:active,station:active?stations[active].name:null,sceneReady:!!sceneView,canvas:sceneView?{width:$('shopScene').width,height:$('shopScene').height}:null})};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{const b=$('openMachine');if(b)b.onclick=open;},{once:true});
 else{const b=$('openMachine');if(b)b.onclick=open;}
-})();
+})();;
 
 };const check=window.__FRONTIER_WORKSHOP_RELEASE_CHECK__;if(!check){start();return;}check.then(()=>{if(!window.__FRONTIER_WORKSHOP_RELEASE_REDIRECTING__)start();});})();</script>
 <script>(function(){const start=()=>{
