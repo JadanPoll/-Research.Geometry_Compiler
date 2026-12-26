@@ -59,10 +59,23 @@ function paint(state,known){
  else render();
 }
 const current=currentCommit(),known=rememberedCommit()||current,entry=entryName();
-let settled=false;
 const controller=new AbortController();
-const deadline=setTimeout(()=>controller.abort(),6000);
-const check=fetch('https://api.github.com/repos/'+repository+'/commits/main',{
+let settled=false,deadline;
+function finish(state){
+ if(settled)return state;
+ settled=true;
+ clearTimeout(deadline);
+ paint(state,state.sha||known);
+ if(hosted()&&state.sha&&current!==state.sha)navigate(state.sha,entry);
+ return state;
+}
+const timeout=new Promise(resolve=>{
+ deadline=setTimeout(()=>{
+  controller.abort();
+  resolve(finish({sha:known,error:Error('GitHub check timed out')}));
+ },6000);
+});
+const network=fetch('https://api.github.com/repos/'+repository+'/commits/main',{
  cache:'no-store',
  signal:controller.signal,
  headers:{Accept:'application/vnd.github+json'}
@@ -72,17 +85,10 @@ const check=fetch('https://api.github.com/repos/'+repository+'/commits/main',{
 }).then(({sha})=>{
  if(!shaPattern.test(sha||''))throw Error('GitHub returned an invalid commit SHA');
  try{localStorage.setItem(storageKey,sha);}catch{}
- paint({sha},sha);
- if(hosted()&&current!==sha)navigate(sha,entry);
- return {sha};
-}).catch(error=>{
- const state={sha:known,error};
- paint(state,known);
- if(hosted()&&known&&current!==known)navigate(known,entry);
- return state;
-}).finally(()=>{settled=true;clearTimeout(deadline);});
+ return finish({sha});
+}).catch(error=>finish({sha:known,error}));
+const check=Promise.race([network,timeout]);
 window.__FRONTIER_WORKSHOP_RELEASE_CHECK__=check;
-setTimeout(()=>{if(!settled)paint({sha:known,error:Error('GitHub check timed out')},known);},6500);
 })();
 </script>
 </head><body><main>
