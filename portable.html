@@ -2439,7 +2439,7 @@ function start(){
  dock.innerHTML='<button type="button" data-layout="blender">Blender</button><button type="button" data-layout="fusion">Fusion</button><button type="button" data-layout="kicad">KiCad</button><button type="button" id="openLtspice" data-workspace="ltspice">LTspice</button><button type="button" id="openMechanical" data-workspace="ansys">ANSYS</button><button type="button" id="openMachine" data-workspace="shop">Shop floor</button><button type="button" data-open-diagnostics>Diagnostics</button>';
  document.body.prepend(dock);
  let activeWorkspace='cad';
- function setWorkspace(name){activeWorkspace=name;for(const b of dock.querySelectorAll('button')){const selected=b.dataset.layout?name==='cad'&&b.dataset.layout===layout:b.dataset.workspace===name;b.setAttribute('aria-pressed',String(!!selected));}}
+ function setWorkspace(name){activeWorkspace=name;for(const b of dock.querySelectorAll('[data-layout],[data-workspace]')){const selected=b.dataset.layout?name==='cad'&&b.dataset.layout===layout:b.dataset.workspace===name;b.setAttribute('aria-pressed',String(!!selected));}}
  window.FrontierWorkspaceTabs=Object.freeze({set:setWorkspace,get:()=>activeWorkspace});
  $('canvasArea').prepend($('pcbStage'));$('canvasArea').prepend($('cadStage'));
  shell.querySelector('.statusbar').append($('status'));
@@ -2466,7 +2466,8 @@ function start(){
   $('drawerTitle').textContent={examples:'Examples',files:'GitHub repository',document:'Design document',settings:'Preferences',machine:'Shop floor'}[name]||'Workspace';
   drawer.hidden=false;closeMenu();
  }
-  const UPDATE_REPO='JadanPoll/Frontier.Engineers_Workshop';
+  const versionButton=$('appVersion'),versionHome=dock;
+ const UPDATE_REPO='JadanPoll/Frontier.Engineers_Workshop';
  const buildCommit=(location.pathname.match(/\/([a-f0-9]{40})\/portable\.html$/i)||[])[1]||'';
  const pinnedPage=sha=>'https://raw.githack.com/'+UPDATE_REPO+'/'+sha+'/portable.html';
  versionButton.textContent='v'+APP_VERSION+(buildCommit?' · '+buildCommit.slice(0,7):'');
@@ -3727,6 +3728,7 @@ body.geometry-app > main {display:none!important}
 #workspaceDock button:hover {background:#ffffff18}
 #workspaceDock button[aria-pressed=true] {background:#4776a4;color:#fff}
 #workspaceDock button:focus-visible {outline:2px solid #5aa5e8;outline-offset:1px}
+#workspaceDock #appVersion {margin-left:auto;flex:none;min-height:26px;padding:4px 9px;border:1px solid #4a4a4a;background:#364047;color:#dfe7eb;font:700 11px system-ui,-apple-system,sans-serif;text-decoration:none}
 #geometryShell {position:fixed;inset:36px 0 0;display:flex;flex-direction:column;overflow:hidden;font:12px system-ui,-apple-system,sans-serif;--bg:#303030;--panel:#383838;--header:#262626;--line:#191919;--text:#ddd;--muted:#aaa;--accent:#4776a4;color:var(--text);background:var(--bg);z-index:5}
 #geometryShell * {box-sizing:border-box}
 #geometryShell button,#geometryShell select,#geometryShell input {font:inherit;color:inherit;min-height:0;border-radius:3px;border:1px solid transparent;padding:4px 7px;background:transparent}
