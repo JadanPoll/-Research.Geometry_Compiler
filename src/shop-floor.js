@@ -3,6 +3,10 @@
 if(window.GeometryShopFloor)return;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const sub=(a,b)=>a.map((value,index)=>value-b[index]);
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const turn=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+const norm=value=>{const length=Math.hypot(...value);return length?value.map(component=>component/length):null;}
 const mesh={vertices:[],faces:[],faceColors:[]},faceStation=[];
 const MM_TO_SCENE=1.42/220,SAW_STOCK=[100,50,20],SAW_KERF_MM=1,SAW_TARGET_MM=35;
 const C={
@@ -434,8 +438,8 @@ function convexHull(points){
  if(sorted.length<3)return sorted;
  const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
  const lower=[],upper=[];
- for(const p of sorted){while(lower.length>1&&cross(lower.at(-2),lower.at(-1),p)<=0)lower.pop();lower.push(p);}
- for(const p of sorted.slice().reverse()){while(upper.length>1&&cross(upper.at(-2),upper.at(-1),p)<=0)upper.pop();upper.push(p);}
+ for(const p of sorted){while(lower.length>1&&turn(lower.at(-2),lower.at(-1),p)<=0)lower.pop();lower.push(p);}
+ for(const p of sorted.slice().reverse()){while(upper.length>1&&turn(upper.at(-2),upper.at(-1),p)<=0)upper.pop();upper.push(p);}
  lower.pop();upper.pop();return lower.concat(upper);
 }
 function laserFootprint(source,dimensions){
